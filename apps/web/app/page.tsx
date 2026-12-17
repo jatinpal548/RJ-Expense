@@ -15,6 +15,7 @@ export default function Home() {
     if (chosen === null || !ready) return;
     if (!chosen) router.replace('/language');
     else if (!session || !profile) router.replace('/login');
+    else if (profile.must_change_password) router.replace('/change-password');
     // a screenshot shared while logged out waits on the device; continue it after login
     else void getShared().then((sh) => router.replace(sh ? '/share' : profile.role === 'owner' ? '/owner' : '/worker'));
   }, [chosen, ready, session, profile, router]);

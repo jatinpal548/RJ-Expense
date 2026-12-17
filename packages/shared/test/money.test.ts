@@ -39,3 +39,21 @@ describe('IST business dates', () => {
     expect(presetRange('last_month', Date.parse('2026-01-05T06:00:00Z'))).toEqual({ from: '2025-12-01', to: '2025-12-31' });
   });
 });
+
+import { normalizeIndianMobile, isStrongPassword, authEmailForMobile } from '../src/schemas';
+describe('mobile login helpers', () => {
+  it('normalises Indian mobiles to E.164', () => {
+    expect(normalizeIndianMobile('98765 43210')).toBe('+919876543210');
+    expect(normalizeIndianMobile('+91-98765-43210')).toBe('+919876543210');
+    expect(normalizeIndianMobile('09876543210')).toBe('+919876543210');
+    expect(normalizeIndianMobile('919876543210')).toBe('+919876543210');
+    expect(normalizeIndianMobile('5876543210')).toBeNull();
+    expect(normalizeIndianMobile('98765')).toBeNull();
+  });
+  it('password policy and auth identity', () => {
+    expect(isStrongPassword('abcd1234')).toBe(true);
+    expect(isStrongPassword('abcdefgh')).toBe(false);
+    expect(isStrongPassword('1234567')).toBe(false);
+    expect(authEmailForMobile('+919876543210')).toBe('919876543210@phone.rjps.invalid');
+  });
+});

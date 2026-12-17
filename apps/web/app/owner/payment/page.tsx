@@ -173,7 +173,7 @@ function PaymentForm() {
           ) : null}
           <AmountField label={t('common.amount')} value={form.amount} onChange={(v) => set('amount', v)} error={errors.amount} autoFocus={!ocr} />
           <SelectField label={t('common.worker')} placeholder={t('common.selectWorker')} value={form.workerId} error={errors.worker}
-            options={(workers.data ?? []).filter((w) => w.active).map((w) => ({ value: w.id, label: w.full_name, sub: w.username, icon: UserRound }))} onChange={(v) => set('workerId', v)} />
+            options={(workers.data ?? []).filter((w) => w.active).map((w) => ({ value: w.id, label: w.full_name, sub: w.login_phone ?? w.username, icon: UserRound }))} onChange={(v) => set('workerId', v)} />
           {form.workerId ? (workerSites.length === 0 && !assignments.isLoading ? <Notice text={t('errors.not_assigned')} /> :
             <SelectField label={t('common.site')} placeholder={t('common.selectSite')} value={siteId} error={errors.site} options={workerSites.map((s) => ({ value: s.id, label: s.name, icon: MapPin }))} onChange={(v) => set('siteId', v)} />) : null}
           <DateField label={t('common.date')} value={form.date} onChange={(v) => set('date', v)} />

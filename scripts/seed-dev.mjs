@@ -7,7 +7,8 @@
 import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
-import { adminFromEnv, LOGIN_DOMAIN, randomPassword } from './_env.mjs';
+import { adminFromEnv, randomPassword } from './_env.mjs';
+import { authEmailForMobile } from './_mobile.mjs';
 
 const { url, anon, admin } = adminFromEnv();
 if (!/127\.0\.0\.1|localhost/.test(url) && !process.argv.includes('--force-remote')) {
@@ -17,31 +18,31 @@ if (!/127\.0\.0\.1|localhost/.test(url) && !process.argv.includes('--force-remot
 const creds = { note: 'Synthetic development accounts for the local Supabase stack only. Never use in production.', url, accounts: [] };
 const ist = (d) => new Date(Date.now() + 330 * 60000 - d * 86400000).toISOString().slice(0, 10);
 
-async function user(role, username, name) {
+async function user(role, username, name, mobile) {
   const { data: existing } = await admin.from('profiles').select('id').eq('username', username).maybeSingle();
   const password = randomPassword();
   let id = existing?.id;
   if (id) await admin.auth.admin.updateUserById(id, { password, ban_duration: 'none' });
   else {
-    const { data, error } = await admin.auth.admin.createUser({ email: `${username}@${LOGIN_DOMAIN}`, password, email_confirm: true });
+    const { data, error } = await admin.auth.admin.createUser({ email: authEmailForMobile(mobile), password, email_confirm: true });
     if (error) throw error;
     id = data.user.id;
-    const { error: e2 } = await admin.from('profiles').insert({ id, role, full_name: name, username, phone: role === 'worker' ? '98' + String(Math.floor(Math.random() * 1e8)).padStart(8, '0') : null, language: 'hi' });
+    const { error: e2 } = await admin.from('profiles').insert({ id, role, full_name: name, username, phone: mobile, login_phone: mobile, language: 'hi' });
     if (e2) throw e2;
   }
   await admin.from('profiles').update({ active: true }).eq('id', id);
-  creds.accounts.push({ role, username, password });
+  creds.accounts.push({ role, username, mobile, password });
   const c = createClient(url, anon, { auth: { persistSession: false } });
-  const { error } = await c.auth.signInWithPassword({ email: `${username}@${LOGIN_DOMAIN}`, password });
+  const { error } = await c.auth.signInWithPassword({ email: authEmailForMobile(mobile), password });
   if (error) throw error;
   return { id, c };
 }
 const call = async (c, fn, args) => { const { data, error } = await c.rpc(fn, args); if (error) throw new Error(`${fn}: ${error.message}`); return data; };
 
 const { data: ownerRow } = await admin.from('profiles').select('username').eq('role', 'owner').maybeSingle();
-const owner = await user('owner', ownerRow?.username ?? 'owner', 'Rajesh Jain (Owner)');
-const ramesh = await user('worker', 'ramesh', 'रमेश कुमार');
-const suresh = await user('worker', 'suresh', 'Suresh Yadav');
+const owner = await user('owner', ownerRow?.username ?? 'owner', 'Rajesh Jain (Owner)', '+919000000001');
+const ramesh = await user('worker', 'ramesh', 'रमेश कुमार', '+919000000002');
+const suresh = await user('worker', 'suresh', 'Suresh Yadav', '+919000000003');
 
 const { data: existingSites } = await admin.from('sites').select('id, name');
 let indore = existingSites?.find((s) => s.name === 'Indore – Vijay Nagar substation')?.id;

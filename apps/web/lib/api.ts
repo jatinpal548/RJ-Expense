@@ -9,7 +9,7 @@ export type Kind = 'advance' | 'worker_expense' | 'owner_expense' | 'advance_ret
 export type Status = 'pending' | 'approved' | 'rejected' | 'posted' | 'superseded';
 export type Method = 'upi' | 'bank' | 'cash' | 'other';
 
-export interface Profile { id: string; role: Role; full_name: string; username: string; phone: string | null; language: 'hi' | 'en'; active: boolean; created_at: string }
+export interface Profile { id: string; role: Role; full_name: string; username: string; phone: string | null; login_phone: string | null; must_change_password: boolean; language: 'hi' | 'en'; active: boolean; created_at: string }
 export interface Site { id: string; name: string; location: string | null; archived_at: string | null; created_at: string }
 export interface Assignment { id: string; worker_id: string; site_id: string; assigned_at: string; ended_at: string | null }
 export interface Category { id: string; name_en: string; name_hi: string | null; icon: string; is_system: boolean; active: boolean; sort: number }
@@ -223,8 +223,11 @@ async function adminUsers(body: Record<string, unknown>) {
   }
   return data as Record<string, unknown>;
 }
-export const createWorker = (p: { username: string; full_name: string; phone: string | null; password: string; site_ids: string[] }) =>
+export const createWorker = (p: { mobile: string; full_name: string; password: string; site_ids: string[] }) =>
   adminUsers({ action: 'create_worker', ...p });
+export const updateWorker = (userId: string, p: { full_name: string; mobile: string }) => adminUsers({ action: 'update_worker', user_id: userId, ...p });
+/** Replaces a temporary password (or changes one's own password) server-side and clears the first-login flag. */
+export const changeOwnPassword = (password: string) => adminUsers({ action: 'change_password', password });
 export const resetWorkerPassword = (userId: string, password: string) => adminUsers({ action: 'reset_password', user_id: userId, password });
 export const setWorkerActive = (userId: string, active: boolean) => adminUsers({ action: 'set_active', user_id: userId, active });
 

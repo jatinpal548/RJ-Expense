@@ -5,7 +5,7 @@ import { cred, go, login, newSession } from './helpers';
 
 const run = Date.now().toString(36).slice(-6);
 const siteName = `E2E Site ${run}`;
-const workerUser = `e2e${run}`;
+const workerMobile = `+919${String(Date.now()).slice(-9)}`;
 const workerName = `E2E Worker ${run}`;
 let workerPassword = '';
 
@@ -18,7 +18,7 @@ test.beforeAll(async ({ browser }) => {
   ownerCtx = await newSession(browser);
   owner = await ownerCtx.newPage();
   const o = cred('owner');
-  await login(owner, o.username!, o.password);
+  await login(owner, o.mobile!, o.password);
 });
 test.afterAll(async () => { await ownerCtx.close(); });
 
@@ -40,7 +40,7 @@ test('Hinglish mode shows Roman labels with Devanagari help', async ({ browser }
   const page = await ctx.newPage();
   await go(page, '/login');
   await expect(page.getByRole('heading', { name: 'Login' })).toBeVisible();
-  await expect(page.getByLabel(/Username ya Mobile Number/)).toBeVisible();
+  await expect(page.getByLabel(/Mobile Number/)).toBeVisible();
   await ctx.close();
 });
 
@@ -63,12 +63,12 @@ test('owner creates a site and a worker account', async () => {
 
   await go(owner, '/owner/workers/new');
   await owner.getByLabel('Full name').fill(workerName);
-  await owner.getByLabel('Login username').fill(workerUser);
+  await owner.getByLabel('Mobile number').fill(workerMobile.slice(3));
   workerPassword = await owner.getByLabel('Temporary password').inputValue();
   await owner.getByRole('checkbox', { name: siteName }).click();
   await owner.getByRole('button', { name: 'Save' }).click();
   await expect(owner.getByText('Worker account created.')).toBeVisible();
-  await expect(owner.getByText(workerUser).first()).toBeVisible();
+  await expect(owner.getByText(workerMobile).first()).toBeVisible();
   expect(workerPassword.length).toBeGreaterThanOrEqual(8);
 });
 
@@ -91,7 +91,13 @@ let worker: Page;
 test('worker signs in and sees the money received', async ({ browser }) => {
   workerCtx = await newSession(browser);
   worker = await workerCtx.newPage();
-  await login(worker, workerUser, workerPassword);
+  await login(worker, workerMobile, workerPassword); // temporary password
+  await expect(worker).toHaveURL(/\/change-password$/);
+  workerPassword = `Own${run}9pass`;
+  await worker.getByLabel('New password', { exact: true }).fill(workerPassword);
+  await worker.getByLabel('Repeat new password').fill(workerPassword);
+  await worker.getByRole('button', { name: 'Save password' }).click();
+  await worker.waitForURL(/\/worker$/);
   await expect(worker.getByRole('heading', { name: `Namaste, ${workerName}` })).toBeVisible();
   await expect(worker.getByRole('region', { name: 'Expenses recorded' })).toContainText('₹1,000'); // payments received
 });
@@ -164,7 +170,7 @@ test('voice: Hindi sentence with two expenses → review → confirm → saved (
     window.webkitSpeechRecognition = FakeRec; window.SpeechRecognition = FakeRec;`;
   const ctx = await newSession(browser, 'en', fake);
   const page = await ctx.newPage();
-  await login(page, workerUser, workerPassword);
+  await login(page, workerMobile, workerPassword);
   await go(page, '/worker/voice');
   await expect(page.getByText('होटल के 800 और खाने के 200 रुपये दिए')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Total: ₹1,000')).toBeVisible();
@@ -185,7 +191,7 @@ test('voice: ambiguous amount is never guessed', async ({ browser }) => {
     window.webkitSpeechRecognition = FakeRec; window.SpeechRecognition = FakeRec;`;
   const ctx = await newSession(browser, 'en', fake);
   const page = await ctx.newPage();
-  await login(page, workerUser, workerPassword);
+  await login(page, workerMobile, workerPassword);
   await go(page, '/worker/voice');
   await expect(page.getByText('Two different amounts heard. Please tell one amount.')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('button', { name: 'Correct' })).toBeDisabled();
@@ -255,7 +261,7 @@ test('field speech-to-text: note dictation, spoken amount, no mic on passwords (
   const page = await ctx.newPage();
   await go(page, '/login');
   await expect(page.getByRole('button', { name: 'Tap the mic and speak' })).toHaveCount(0); // credentials: no mic
-  await login(page, workerUser, workerPassword);
+  await login(page, workerMobile, workerPassword);
   await go(page, '/worker/expense');
   const noteBox = page.locator('div.relative', { has: page.getByLabel('Note') });
   await page.evaluate(() => { (window as unknown as { __fakeTranscript: string }).__fakeTranscript = 'Indore site ke liye electrical cable kharidi'; });
@@ -267,4 +273,20 @@ test('field speech-to-text: note dictation, spoken amount, no mic on passwords (
   await expect(page.getByLabel('Amount')).toHaveValue('500');
   await expect(page).toHaveURL(/\/worker\/expense/); // nothing submitted automatically
   await ctx.close();
+});
+
+test('OCR in the browser: dark-mode, rotated and failed screenshots (synthetic set)', async () => {
+  const cases: [string, string, RegExp][] = [
+    ['phonepe_dark.png', '1250.50', /Payment Successful|Screenshot shows success/],
+    ['gpay_rotated90.png', '2500', /Payment Successful|Screenshot shows success/],
+    ['bhim_failed.png', '600', /FAILED/],
+  ];
+  for (const [file, amount, status] of cases) {
+    await go(owner, '/owner/payment');
+    await owner.locator('input[type=file]:not([capture])').setInputFiles(join(__dirname, '../fixtures/ocr', file));
+    await expect(owner.getByLabel('Amount')).toHaveValue(amount, { timeout: 120_000 });
+    await expect(owner.getByText(status).first()).toBeVisible();
+    // failed payments are flagged and need an explicit confirmation checkbox before saving
+    if (file === 'bhim_failed.png') await expect(owner.getByRole('checkbox', { name: /payment was successful/ })).toBeVisible();
+  }
 });

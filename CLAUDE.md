@@ -40,6 +40,27 @@ strict CSP and Permissions-Policy in `next.config.ts`.
 - Money: integer paise everywhere; business dates in Asia/Kolkata; append-only ledger with linked reversals;
   idempotent writes via client-generated record ids.
 
+## 2a. Authentication (mobile number + password)
+
+- One login screen for Owner and Worker: Indian mobile (+91 prefix field) + password, show/hide, language chip.
+  No role selection — the role comes from `profiles.role` on the server and routing follows it.
+- Identity: `profiles.login_phone` (unique, E.164 `+91XXXXXXXXXX`, normalised by `normalizeIndianMobile` in
+  `packages/shared/src/schemas.ts`). The Supabase Auth email is derived server-side as `<digits>@phone.rjps.invalid`
+  (no mailbox, no lookup, no SMS/OTP). User ids, assignments and records never change.
+- Owner: created only by `node scripts/create-owner.mjs --mobile … --name …` (temporary password, must change at
+  first login). No public registration (`enable_signup=false`). Recovery: developer console → Accounts → Reset
+  password (reason required, audited, MFA-protected) gives a temporary password and ends existing sessions.
+- Workers: owner creates them in Workers → Add worker (name, unique mobile, sites, generated temporary password) via
+  the `admin-users` Edge Function; credentials are shared with the Android share sheet (shown once, never stored or
+  displayed again). Owner can edit name/mobile, reset to a new temporary password, deactivate/reactivate.
+- `profiles.must_change_password` (temporary password): every RLS policy/RPC treats the account as inactive until
+  the user sets their own password on `/change-password` (server-side `change_password` action, policy: 8–72 chars
+  with letters and digits). Reset and deactivation revoke sessions (`public.admin_revoke_sessions`, service role only);
+  deactivation also bans sign-in. Sessions otherwise persist (refresh tokens in localStorage).
+- Owner/worker identities can never use the developer console (allowlist + no business profile + MFA).
+- Migrating old username accounts: `node scripts/migrate-mobile-login.mjs --map username=mobile,…` (keeps id,
+  password, history; only numbers you supply). Production: also set Auth password requirements to letters+digits.
+
 ## 3. Branding
 
 - Official logo: original at `docs/brand-logo-original.png`; derived assets in `apps/web/public/brand/`
@@ -72,6 +93,22 @@ strict CSP and Permissions-Policy in `next.config.ts`.
   expenses), shows a **visual** confirmation (Sahi Hai / Badlein) — no audio.
 - Deterministic parser flags ambiguity ("दो सौ या तीन सौ") and never guesses.
 - Large touch targets (≥48px, worker CTAs larger), minimal typing, simple navigation (worker: Home, Hisaab, Profile).
+
+## 4a. OCR (bills, receipts, UPI/bank screenshots)
+
+- Engine: Tesseract.js (WASM, on device, self-hosted `eng`+`hin`) — kept after root-cause analysis; PaddleOCR /
+  cloud OCR not needed for the measured cases (see `docs/API_DECISIONS.md`). No financial image leaves the phone.
+- Pipeline `apps/web/lib/ocr.ts` + pure `apps/web/lib/ocrImage.ts`: EXIF-aware decode → resize (long side ~1400–2600 px)
+  → grayscale, dark-mode inversion, contrast stretch → recognise; retry 90°/270° when confidence < 70; one sparse-text
+  (PSM 11) pass when no amount was found; progress %. Original file is attached as proof unchanged.
+- Parser `packages/shared/src/ocrParser.ts`: failed/pending words always outrank success (never treat a failed or
+  pending screenshot as successful); "Paid to"/"if debited" are not success; ₹ misread as %, F, z, = handled; bare
+  number only counts on the largest-text line; balance/fee/cashback/GST/subtotal are not the paid amount; bills
+  prefer "Grand Total/Total/कुल"; unclear amounts → candidates chips, nothing guessed; missing values stay empty.
+- Evaluation: `npm run ocr:eval -w apps/web` on 11 synthetic anonymized fixtures in `apps/web/tests/fixtures/ocr`
+  (GPay light, PhonePe dark, Paytm with balance/cashback, BHIM failed, pending, bank IMPS, hotel bill with GST/discount,
+  low-res food bill, Hindi invoice, rotated 90°, skewed 4°). Baseline 27/36 fields → now 36/36. This is a small
+  synthetic set — real screenshots from workers' phones still need testing before calling OCR reliable.
 
 ## 5. Direct UPI sharing (Web Share Target) — IMPLEMENTED
 
@@ -146,6 +183,15 @@ Decisions are recorded in `docs/API_DECISIONS.md`.
   note dictation, spoken amount → 500, no mic on credential fields, and no automatic submission (simulated engine).
 - Translations key check no longer scans the frozen `apps/mobile` (it still references removed keys; it is not built).
 
+### OCR + mobile login update (latest)
+- Backend tests **60/60** (adds temporary-password lockout, weak password refused, duplicate/invalid mobile, owner and
+  worker refused by dev console, reset revokes refresh tokens + forces new password, mobile change keeps records).
+- Unit tests 53/53 (mobile normalisation, password policy, OCR status priority, ₹ misreads, noisy dates).
+- Playwright **17/17** (login by mobile, worker first-login password change, browser OCR on dark-mode, rotated and
+  failed screenshots, plus all earlier flows). OCR evaluation 36/36 fields on the synthetic set.
+- Local test accounts migrated to fictional numbers: owner `9000000001`, workers `9000000002` (ramesh) and
+  `9000000003` (suresh); passwords unchanged, in `supabase/dev-credentials.local.json`.
+
 ### Not tested (needs a real phone)
 - Sharing from PhonePe/Google Pay/Paytm/BHIM/gallery into the **installed** PWA (requires HTTPS or the Chrome
   insecure-origin flag / `adb reverse`; Android only lists installed PWAs that declare `share_target`).
@@ -168,8 +214,9 @@ npm run dev -w apps/developer-panel           # developer panel
 - Phone HTTPS-like testing: Chrome flag `chrome://flags/#unsafely-treat-insecure-origin-as-secure` with
   `http://192.168.0.3:3000`, or USB `adb reverse tcp:3000 tcp:3000` and open `http://localhost:3000`.
   Windows Firewall may need an inbound rule for ports 3000 and 55321 (owner decides).
-- Local test accounts (synthetic): owner `owner`, workers `ramesh`, `suresh`, developer `developer@example.com`;
-  passwords in `supabase/dev-credentials.local.json` (gitignored). Playwright runs also created `e2e…` workers.
+- Local test accounts (synthetic, sign in with mobile): owner `9000000001`, workers `9000000002`, `9000000003`;
+  developer `developer@example.com` (console). Passwords in `supabase/dev-credentials.local.json` (gitignored).
+  Test runs also created extra workers with random 9xxxxxxxxx numbers.
 - Re-seed only on an empty DB: `node scripts/seed-dev.mjs`. Tests: `npm test`, `npm run test:backend`, `npm run test:e2e`.
 
 ## 11. Known limitations

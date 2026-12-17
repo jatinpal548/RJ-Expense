@@ -55,3 +55,16 @@ export const advanceInputSchema = z.object({
   attachments: z.array(attachmentInputSchema).max(5).default([]),
 });
 export type AdvanceInput = z.infer<typeof advanceInputSchema>;
+
+/** Indian mobile → E.164 (+91XXXXXXXXXX). Accepts spaces, dashes, 0/91/+91 prefixes. Null if not a valid mobile. */
+export function normalizeIndianMobile(input: string): string | null {
+  const digits = String(input ?? '').replace(/[^\d]/g, '');
+  const ten = digits.length === 10 ? digits : digits.length === 11 && digits.startsWith('0') ? digits.slice(1) : digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : null;
+  return ten && /^[6-9]\d{9}$/.test(ten) ? `+91${ten}` : null;
+}
+
+/** Password policy for business accounts: 8–72 characters with at least one letter and one digit. */
+export const isStrongPassword = (p: string) => p.length >= 8 && p.length <= 72 && /[A-Za-z]/.test(p) && /\d/.test(p);
+
+/** Hidden Auth identity for a mobile number (never a real mailbox; `.invalid` is reserved). */
+export const authEmailForMobile = (e164: string) => `${e164.replace(/\D/g, '')}@phone.rjps.invalid`;

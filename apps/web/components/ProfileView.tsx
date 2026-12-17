@@ -5,8 +5,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { CloudUpload, Download, LogOut, Mic } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
-import { sb } from '@/lib/supabase';
-import { setMyLanguage } from '@/lib/api';
+import { changeOwnPassword, setMyLanguage } from '@/lib/api';
+import { errorKey } from '@/lib/errors';
+import { isStrongPassword } from '@rjps/shared';
 import { localDb } from '@/lib/localDb';
 import { removeQueued, retryItem } from '@/lib/queue';
 import { getSpeechLang, setSpeechLang, speechRecognitionCtor, type SpeechLang } from '@/lib/voice';
@@ -45,13 +46,12 @@ export function ProfileView({ tab }: { tab: boolean }) {
 
   const changeLang = (l: 'hi' | 'en') => { setLang(l); setMyLanguage(l).catch(() => undefined); };
   const changePassword = async () => {
-    if (pwd.length < 8) { toast(t('errors.password_too_short'), 'error'); return; }
+    if (!isStrongPassword(pwd)) { toast(t('errors.weak_password'), 'error'); return; }
     if (pwd !== pwd2) { toast(t('auth.passwordMismatch'), 'error'); return; }
     setPwdBusy(true);
-    const { error } = await sb().auth.updateUser({ password: pwd });
-    setPwdBusy(false);
-    if (error) toast(t('errors.unknown'), 'error');
-    else { setPwd(''); setPwd2(''); toast(t('auth.passwordChanged')); }
+    try { await changeOwnPassword(pwd); setPwd(''); setPwd2(''); toast(t('auth.passwordChanged')); }
+    catch (e) { toast(t(errorKey(e)), 'error'); }
+    finally { setPwdBusy(false); }
   };
 
   return (
@@ -60,7 +60,7 @@ export function ProfileView({ tab }: { tab: boolean }) {
       <Page>
         <div className="pt-5">
           <p className="text-2xl font-semibold">{profile?.full_name}</p>
-          <p className="text-muted">@{profile?.username} · {profile ? t(`profile.role_${profile.role}`) : ''}</p>
+          <p className="text-muted">{profile?.login_phone ?? `@${profile?.username}`} · {profile ? t(`profile.role_${profile.role}`) : ''}</p>
         </div>
         <SectionTitle title={t('language.change')} />
         <Segmented large label={t('language.change')} value={lang} onChange={changeLang} options={[{ value: 'hi', label: 'Hinglish (हिंग्लिश)' }, { value: 'en', label: 'English' }]} />

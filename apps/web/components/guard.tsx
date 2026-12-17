@@ -13,8 +13,9 @@ export function RoleGate({ role, children }: { role: 'owner' | 'worker'; childre
   useEffect(() => {
     if (!ready) return;
     if (!session || !profile) router.replace('/login');
+    else if (profile.must_change_password) router.replace('/change-password');
     else if (wrongRole) router.replace(profile.role === 'owner' ? '/owner' : '/worker');
   }, [ready, session, profile, wrongRole, router]);
-  if (!ready || !session || !profile || wrongRole) return <div className="flex min-h-dvh items-center justify-center bg-bg"><Spinner /></div>;
+  if (!ready || !session || !profile || wrongRole || profile.must_change_password) return <div className="flex min-h-dvh items-center justify-center bg-bg"><Spinner /></div>;
   return <AppShell role={role}>{children}</AppShell>;
 }

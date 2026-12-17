@@ -47,8 +47,11 @@ export async function authenticate(req: Request, admin: SupabaseClient): Promise
 export const USERNAME_RE = /^[a-z0-9][a-z0-9_.]{2,31}$/;
 
 export function randomPassword(): string {
-  // 12 chars from an unambiguous alphabet, cryptographically random
+  // 12 chars from an unambiguous alphabet, cryptographically random; always contains a letter and a digit
   const alphabet = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
-  const bytes = crypto.getRandomValues(new Uint8Array(12));
-  return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
+  for (;;) {
+    const bytes = crypto.getRandomValues(new Uint8Array(12));
+    const p = Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
+    if (/[A-Za-z]/.test(p) && /\d/.test(p)) return p;
+  }
 }

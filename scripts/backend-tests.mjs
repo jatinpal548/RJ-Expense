@@ -22,7 +22,8 @@ function env() {
 }
 
 const E = env();
-const LOGIN_DOMAIN = 'users.rjps.invalid';
+const mobileEmail = (m) => `${m.replace(/\D/g, '')}@phone.rjps.invalid`;
+const randomMobile = () => `+919${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
 const run = Date.now().toString(36);
 const admin = createClient(E.url, E.service, { auth: { persistSession: false } });
 const client = () => createClient(E.url, E.anon, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -43,15 +44,15 @@ async function rejects(promiseOrFn, code) {
 }
 const unwrap = (r) => { if (r.error) throw new Error(r.error.message); return r.data; };
 
-async function createBusinessUser(role, username, password = 'Test-pass-1234') {
-  const { data, error } = await admin.auth.admin.createUser({ email: `${username}@${LOGIN_DOMAIN}`, password, email_confirm: true });
+async function createBusinessUser(role, mobile, password = 'Test-pass-1234') {
+  const { data, error } = await admin.auth.admin.createUser({ email: mobileEmail(mobile), password, email_confirm: true });
   if (error) throw error;
-  unwrap(await admin.from('profiles').insert({ id: data.user.id, role, full_name: `${role} ${username}`, username, language: 'hi' }));
+  unwrap(await admin.from('profiles').insert({ id: data.user.id, role, full_name: `${role} ${mobile}`, username: `m${mobile.replace(/\D/g, '')}`, login_phone: mobile, phone: mobile, language: 'hi' }));
   return data.user.id;
 }
-async function signIn(username, password = 'Test-pass-1234') {
+async function signIn(mobile, password = 'Test-pass-1234') {
   const c = client();
-  unwrap(await c.auth.signInWithPassword({ email: `${username}@${LOGIN_DOMAIN}`, password }));
+  unwrap(await c.auth.signInWithPassword({ email: mobileEmail(mobile), password }));
   return c;
 }
 const rpc = async (c, fn, args) => unwrap(await c.rpc(fn, args));
@@ -62,17 +63,18 @@ console.log(`\nRJPS backend tests — ${E.url} (run ${run})\n`);
 // ------------------------------------------------------------------ setup
 // a single owner is enforced by a unique index; reuse an existing owner if the stack already has one
 let ownerUser;
-const existingOwner = unwrap(await admin.from('profiles').select('id, username').eq('role', 'owner').maybeSingle());
+const existingOwner = unwrap(await admin.from('profiles').select('id, username, login_phone').eq('role', 'owner').maybeSingle());
 let ownerPassword = 'Test-pass-1234';
 if (existingOwner) {
-  ownerUser = existingOwner.username;
+  ownerUser = existingOwner.login_phone;
+  if (!ownerUser) throw new Error('owner has no login mobile yet: run scripts/migrate-mobile-login.mjs first');
   // reuse the seeded dev password instead of overwriting it; reset only if none is recorded
   let seeded = null;
-  try { seeded = JSON.parse(fs.readFileSync(new URL('../supabase/dev-credentials.local.json', import.meta.url), 'utf8')).accounts.find((a) => a.username === ownerUser)?.password; } catch {}
+  try { seeded = JSON.parse(fs.readFileSync(new URL('../supabase/dev-credentials.local.json', import.meta.url), 'utf8')).accounts.find((a) => a.mobile === ownerUser)?.password; } catch {}
   if (seeded) ownerPassword = seeded;
   else unwrap(await admin.auth.admin.updateUserById(existingOwner.id, { password: ownerPassword }));
 } else {
-  ownerUser = `owner_${run}`;
+  ownerUser = randomMobile();
   await createBusinessUser('owner', ownerUser);
 }
 const owner = await signIn(ownerUser, ownerPassword);
@@ -82,23 +84,43 @@ await rpc(owner, 'save_site', { p_id: siteX, p_name: `Site X ${run}`, p_location
 await rpc(owner, 'save_site', { p_id: siteY, p_name: `Site Y ${run}`, p_location: null });
 
 // workers through the owner-only Edge Function (real provisioning path)
-async function provision(username, sites) {
-  const { data, error } = await owner.functions.invoke('admin-users', { body: { action: 'create_worker', username, full_name: `Worker ${username}`, phone: '9876543210', password: 'Worker-pass-123', site_ids: sites } });
+async function provision(mobile, sites) {
+  const { data, error } = await owner.functions.invoke('admin-users', { body: { action: 'create_worker', mobile, full_name: `Worker ${mobile.slice(-4)}`, password: 'Temp-pass-123', site_ids: sites } });
   if (error) { let body = ''; try { body = await error.context.text(); } catch {} throw new Error(`provision failed: ${error.message} ${body}`); }
   return data.id;
 }
+/** first sign-in: temporary password → own password (server-side), then a fresh session */
+async function firstLogin(mobile) {
+  const c = await signIn(mobile, 'Temp-pass-123');
+  const { error } = await c.functions.invoke('admin-users', { body: { action: 'change_password', password: 'Worker-pass-123' } });
+  if (error) throw new Error('change_password failed');
+  return signIn(mobile, 'Worker-pass-123');
+}
+const mA = randomMobile(), mB = randomMobile();
+let mBnow = mB;
 
 console.log('Provisioning & authentication');
 let A, B, wA, wB;
 await test('owner provisions workers via admin-users function', async () => {
-  A = await provision(`wa_${run}`, [siteX, siteY]);
-  B = await provision(`wb_${run}`, [siteX]);
+  A = await provision(mA, [siteX, siteY]);
+  B = await provision(mB, [siteX]);
   ok(A && B);
-  wA = await signIn(`wa_${run}`, 'Worker-pass-123');
-  wB = await signIn(`wb_${run}`, 'Worker-pass-123');
+});
+await test('temporary password: no business data until the worker sets their own password', async () => {
+  const temp = await signIn(mA, 'Temp-pass-123');
+  const own = unwrap(await temp.from('profiles').select('must_change_password').eq('id', A).single());
+  eq(own.must_change_password, true);
+  eq(unwrap(await temp.from('sites').select('id')).length, 0, 'no sites visible');
+  await rejects(temp.rpc('submit_expense', { p: { id: randomUUID(), site_id: siteX, category_id: 'food', amount_paise: 100, advance_paise: 100, personal_paise: 0, business_date: today } }), 'forbidden');
+  const weak = await temp.functions.invoke('admin-users', { body: { action: 'change_password', password: 'short' } });
+  ok(weak.error, 'weak password refused');
+  wA = await firstLogin(mA);
+  wB = await firstLogin(mB);
+  eq(unwrap(await wA.from('profiles').select('must_change_password').eq('id', A).single()).must_change_password, false);
+  ok(unwrap(await wA.from('sites').select('id')).length >= 2, 'sites visible after change');
 });
 await test('worker cannot call admin-users', async () => {
-  const { error } = await wA.functions.invoke('admin-users', { body: { action: 'create_worker', username: `x_${run}`, full_name: 'x', password: 'Worker-pass-123' } });
+  const { error } = await wA.functions.invoke('admin-users', { body: { action: 'create_worker', mobile: randomMobile(), full_name: 'x', password: 'Worker-pass-123' } });
   ok(error, 'expected 403');
   eq(error.context.status, 403);
 });
@@ -107,13 +129,24 @@ await test('unauthenticated call to admin-users is rejected', async () => {
   ok(error);
   eq(error.context.status, 401);
 });
-await test('duplicate username is refused', async () => {
-  const { error } = await owner.functions.invoke('admin-users', { body: { action: 'create_worker', username: `wa_${run}`, full_name: 'dup', password: 'Worker-pass-123' } });
+await test('duplicate mobile number is refused (any format)', async () => {
+  const { error } = await owner.functions.invoke('admin-users', { body: { action: 'create_worker', mobile: `0${mA.slice(3)}`, full_name: 'dup', password: 'Worker-pass-123' } });
   ok(error);
   eq(error.context.status, 409);
 });
+await test('invalid mobile numbers are refused', async () => {
+  const { error } = await owner.functions.invoke('admin-users', { body: { action: 'create_worker', mobile: '12345', full_name: 'bad', password: 'Worker-pass-123' } });
+  ok(error);
+});
+await test('owner and workers cannot use the developer console', async () => {
+  for (const c of [owner, wA]) {
+    const { error } = await c.functions.invoke('dev-console', { body: { action: 'overview' } });
+    ok(error, 'must be refused');
+    eq(error.context.status, 403);
+  }
+});
 await test('public signup is disabled', async () => {
-  const { error } = await client().auth.signUp({ email: `evil_${run}@${LOGIN_DOMAIN}`, password: 'Whatever-123' });
+  const { error } = await client().auth.signUp({ email: mobileEmail(randomMobile()), password: 'Whatever-123' });
   ok(error, 'signup should fail');
 });
 
@@ -371,6 +404,30 @@ await test('owner can open the proof with a short-lived signed URL', async () =>
   ok(s.signedUrl);
 });
 
+console.log('\nPassword reset');
+await test('owner reset: old sessions end, temporary password must be replaced again', async () => {
+  const before = await signIn(mA, 'Worker-pass-123');
+  const { data: s0 } = await before.auth.getSession();
+  const { error } = await owner.functions.invoke('admin-users', { body: { action: 'reset_password', user_id: A, password: 'Reset-pass-789' } });
+  ok(!error, error?.message);
+  const refreshed = await before.auth.refreshSession({ refresh_token: s0.session.refresh_token });
+  ok(refreshed.error, 'old refresh token must be revoked');
+  await rejects(client().auth.signInWithPassword({ email: mobileEmail(mA), password: 'Worker-pass-123' }));
+  const temp = await signIn(mA, 'Reset-pass-789');
+  eq(unwrap(await temp.from('profiles').select('must_change_password').eq('id', A).single()).must_change_password, true);
+  eq(unwrap(await temp.from('records').select('id')).length, 0, 'records hidden until changed');
+});
+await test('owner updates worker name and mobile; history and id kept', async () => {
+  const newMobile = randomMobile();
+  const { error } = await owner.functions.invoke('admin-users', { body: { action: 'update_worker', user_id: B, full_name: 'Worker B renamed', mobile: newMobile } });
+  ok(!error, error?.message);
+  const c = await signIn(newMobile, 'Worker-pass-123');
+  const rows = unwrap(await c.from('records').select('worker_id'));
+  ok(rows.length > 0 && rows.every((r) => r.worker_id === B), 'same records after mobile change');
+  wB = c;
+  mBnow = newMobile;
+});
+
 console.log('\nDeactivation');
 await test('deactivated worker loses access immediately and cannot sign in', async () => {
   const { error } = await owner.functions.invoke('admin-users', { body: { action: 'set_active', user_id: B, active: false } });
@@ -379,7 +436,7 @@ await test('deactivated worker loses access immediately and cannot sign in', asy
   eq(rows.length, 0);
   await rejects(wB.rpc('submit_expense', { p: { id: randomUUID(), site_id: siteX, category_id: 'food', amount_paise: 100, advance_paise: 0, personal_paise: 100, business_date: today } }), 'forbidden');
   const c = client();
-  const r = await c.auth.signInWithPassword({ email: `wb_${run}@${LOGIN_DOMAIN}`, password: 'Worker-pass-123' });
+  const r = await c.auth.signInWithPassword({ email: mobileEmail(mBnow), password: 'Worker-pass-123' });
   ok(r.error, 'banned sign-in must fail');
 });
 

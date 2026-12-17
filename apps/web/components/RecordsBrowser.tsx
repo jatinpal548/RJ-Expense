@@ -88,7 +88,7 @@ export function RecordsBrowser({ owner, initial, onState }: { owner: boolean; in
       <PickerSheet open={picker === 'site'} title={t('common.selectSite')} value={siteId ?? '__all'} onClose={() => setPicker(null)}
         options={[{ value: '__all', label: t('owner.allSites') }, ...(sites.data ?? []).map((s) => ({ value: s.id, label: s.name }))]} onPick={(v) => setSiteId(v === '__all' ? null : v)} />
       <PickerSheet open={picker === 'worker'} title={t('common.selectWorker')} value={workerId ?? '__all'} onClose={() => setPicker(null)}
-        options={[{ value: '__all', label: t('common.all') }, ...(workers.data ?? []).map((w) => ({ value: w.id, label: w.full_name, sub: w.username }))]} onPick={(v) => setWorkerId(v === '__all' ? null : v)} />
+        options={[{ value: '__all', label: t('common.all') }, ...(workers.data ?? []).map((w) => ({ value: w.id, label: w.full_name, sub: w.login_phone ?? w.username }))]} onPick={(v) => setWorkerId(v === '__all' ? null : v)} />
       <PickerSheet open={picker === 'type'} title={t('records.type')} value={kind ?? '__all'} onClose={() => setPicker(null)}
         options={[{ value: '__all', label: t('common.all') }, ...KINDS.map((k) => ({ value: k, label: t(`kinds.${k}`) }))]} onPick={(v) => setKind(v === '__all' ? null : (v as Kind))} />
     </div>

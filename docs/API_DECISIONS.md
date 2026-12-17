@@ -94,3 +94,16 @@ Re-evaluated for field-level dictation in the Next.js PWA.
 Implementation: `apps/web/lib/voice.ts` (single shared engine, one session at a time, language setting
 `hi-IN`/`en-IN` independent of the UI language), `apps/web/components/dictation.tsx`. Manual typing is always
 available. Not yet measured on real devices for mixed Hinglish accuracy. Text-to-speech is out of scope.
+
+## 7. OCR re-evaluation (Dec 2026)
+
+Root cause of poor results was the pipeline, not the engine: raw images were sent to Tesseract (dark-mode and
+low-resolution screenshots, sideways photos), and the parser mis-classified status ("Paid to"/"if debited" counted as
+success, outranking "Failed"/"Pending") and trusted amounts whose "₹" was misread as a digit. After preprocessing and
+parser fixes, Tesseract.js reads all fields of the synthetic set (36/36 vs 27/36).
+
+| Option | Hindi | Mobile | Privacy | Cost | Verdict |
+|---|---|---|---|---|---|
+| Tesseract.js (current, improved) | `hin` model | WASM, 2–5 s per image on phones | on device | free | **Kept** |
+| PaddleOCR (PP-OCR, open source) | Devanagari model available | needs ONNX/Paddle runtime; ~10–20 MB models; no maintained browser build for our stack | on device or own server | free | Not needed now; revisit if real-phone tests fail |
+| OCR.Space / Optiic / Eden AI (public-apis) | partial | network | sends financial images to third parties | keys / quotas | Rejected without explicit approval |

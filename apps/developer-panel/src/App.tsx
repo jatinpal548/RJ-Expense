@@ -19,7 +19,7 @@ interface Overview {
   diagnostics_7d?: number;
   app_versions_7d?: Record<string, number>;
 }
-interface Account { id: string; username: string; role: 'owner' | 'worker'; active: boolean; language: string; created_at: string; last_sign_in_at: string | null }
+interface Account { id: string; username: string; login_phone: string | null; must_change_password: boolean; role: 'owner' | 'worker'; active: boolean; language: string; created_at: string; last_sign_in_at: string | null }
 interface Diagnostic { id: number; app_version: string | null; platform: string | null; code: string; message: string | null; created_at: string }
 interface AuditEvent { id: number; action: string; entity: string; entity_id: string | null; created_at: string }
 
@@ -233,11 +233,11 @@ function Accounts() {
       {result ? <p className="notice" role="status">{result} <button className="ghost" onClick={() => setResult(null)}>Dismiss</button></p> : null}
       <div className="table-wrap">
         <table>
-          <thead><tr><th>Username</th><th>Role</th><th>Status</th><th>Language</th><th>Created</th><th>Last sign-in</th><th>Support actions</th></tr></thead>
+          <thead><tr><th>Mobile / user</th><th>Role</th><th>Status</th><th>Language</th><th>Created</th><th>Last sign-in</th><th>Support actions</th></tr></thead>
           <tbody>
             {data!.accounts.map((a) => (
               <tr key={a.id}>
-                <td>{a.username}</td><td>{a.role}</td><td>{a.active ? <span className="ok">active</span> : <span className="bad">off</span>}</td>
+                <td>{a.login_phone ?? a.username}{a.must_change_password ? <span className="muted small"> · temp password</span> : null}</td><td>{a.role}</td><td>{a.active ? <span className="ok">active</span> : <span className="bad">off</span>}</td>
                 <td>{a.language}</td><td>{fmtTime(a.created_at)}</td><td>{fmtTime(a.last_sign_in_at)}</td>
                 <td className="actions">
                   <button className="ghost" onClick={() => setAction({ acc: a, kind: 'reset_password' })}>Reset password</button>

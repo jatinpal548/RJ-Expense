@@ -1,10 +1,10 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { usernameSchema } from '@rjps/shared';
+import { authEmailForMobile, normalizeIndianMobile } from '@rjps/shared';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { sb } from './supabase';
-import { emailForUsername, isConfigured, APP_VERSION } from './config';
+import { isConfigured, APP_VERSION } from './config';
 import { fetchProfile, reportDiagnostic, setMyLanguage, type Profile } from './api';
 import { purgeUser, localDb } from './localDb';
 import { flushQueue, recoverInterrupted } from './queue';
@@ -19,7 +19,8 @@ interface SessionState {
   online: boolean;
   unsynced: number;
   syncing: boolean;
-  signIn(username: string, password: string): Promise<string | null>;
+  signIn(mobile: string, password: string): Promise<string | null>;
+  reloadProfile(): Promise<void>;
   signOut(): Promise<void>;
   syncNow(): Promise<number>;
   clearNotice(): void;
@@ -130,12 +131,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     return () => { void sb().removeChannel(ch); };
   }, [uid, profile]);
 
-  const signIn = useCallback(async (username: string, password: string) => {
+  const signIn = useCallback(async (mobileInput: string, password: string) => {
     if (!isConfigured) return 'auth.errors.notConfigured';
-    const parsed = usernameSchema.safeParse(username);
-    if (!parsed.success || !password) return 'auth.errors.invalid';
+    const mobile = normalizeIndianMobile(mobileInput);
+    if (!mobile) return 'auth.errors.invalidMobile';
+    if (!password) return 'auth.errors.invalid';
     let res;
-    try { res = await sb().auth.signInWithPassword({ email: emailForUsername(parsed.data), password }); }
+    try { res = await sb().auth.signInWithPassword({ email: authEmailForMobile(mobile), password }); }
     catch (e) { return authErrorKey(e); }
     if (res.error || !res.data.session) return authErrorKey(res.error);
     const p = await fetchProfile(res.data.session.user.id).catch(() => null);
@@ -163,9 +165,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setSession(null);
   }, [uid]);
 
+  const reloadProfile = useCallback(() => loadProfile(session), [loadProfile, session]);
   const value = useMemo<SessionState>(() => ({
-    ready, session, profile, notice, online, unsynced, syncing, signIn, signOut, syncNow, clearNotice: () => setNotice(null),
-  }), [ready, session, profile, notice, online, unsynced, syncing, signIn, signOut, syncNow]);
+    ready, session, profile, notice, online, unsynced, syncing, signIn, signOut, syncNow, reloadProfile, clearNotice: () => setNotice(null),
+  }), [ready, session, profile, notice, online, unsynced, syncing, signIn, signOut, syncNow, reloadProfile]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

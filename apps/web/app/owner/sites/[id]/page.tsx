@@ -66,7 +66,7 @@ export default function SiteDetail({ params }: { params: Promise<{ id: string }>
                 <li key={w.id} className="flex items-center gap-2">
                   <Link href={`/owner/workers/${w.id}`} className="flex min-h-16 flex-1 flex-col justify-center py-2">
                     <span className="font-semibold">{w.full_name}</span>
-                    <span className="text-sm text-muted">{bal ? `${roman(t('owner.totalExpenses'))}: ${inr(bal.expenses + bal.pending)}` : w.username}</span>
+                    <span className="text-sm text-muted">{bal ? `${roman(t('owner.totalExpenses'))}: ${inr(bal.expenses + bal.pending)}` : w.login_phone ?? w.username}</span>
                   </Link>
                   <IconButton icon={UserMinus} label={t('sitesScreen.unassign')} className="text-danger" onClick={() => setConfirm({ kind: 'unassign', workerId: w.id, name: w.full_name })} />
                 </li>
@@ -79,7 +79,7 @@ export default function SiteDetail({ params }: { params: Promise<{ id: string }>
           <Button variant={site.archived_at ? 'secondary' : 'danger'} icon={Archive} onClick={() => setConfirm({ kind: 'archive' })}>{site.archived_at ? t('sitesScreen.unarchive') : t('sitesScreen.archive')}</Button>
         </div>
       </Page>
-      <PickerSheet open={picker} title={t('sitesScreen.assign')} onClose={() => setPicker(false)} options={available.map((w) => ({ value: w.id, label: w.full_name, sub: w.username }))} onPick={(wid) => act(() => assignWorker(wid, site.id))} />
+      <PickerSheet open={picker} title={t('sitesScreen.assign')} onClose={() => setPicker(false)} options={available.map((w) => ({ value: w.id, label: w.full_name, sub: w.login_phone ?? w.username }))} onPick={(wid) => act(() => assignWorker(wid, site.id))} />
       <ConfirmSheet open={!!confirm} onClose={() => setConfirm(null)} danger
         title={confirm?.kind === 'archive' ? (site.archived_at ? t('sitesScreen.unarchive') : t('sitesScreen.archive')) : t('sitesScreen.unassign')}
         message={confirm?.kind === 'archive' ? (site.archived_at ? '' : t('sitesScreen.archiveConfirm')) : confirm ? t('sitesScreen.unassignConfirm', { name: confirm.name }) : ''}

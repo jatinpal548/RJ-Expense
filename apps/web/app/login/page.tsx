@@ -5,14 +5,14 @@ import { useRouter } from 'next/navigation';
 import { Eye, EyeOff, Languages } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
-import { Button, Field, Notice } from '@/components/ui';
+import { Button, Field, MobileField, Notice } from '@/components/ui';
 import { BrandMark } from '@/components/brand';
 
 export default function LoginPage() {
   const { t, lang } = useI18n();
   const { signIn, notice, clearNotice } = useSession();
   const router = useRouter();
-  const [username, setUsername] = useState('');
+  const [mobile, setMobile] = useState('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -21,7 +21,7 @@ export default function LoginPage() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true); setError(null); clearNotice();
-    const err = await signIn(username, password);
+    const err = await signIn(mobile, password);
     setBusy(false);
     if (err) setError(err);
     else router.replace('/');
@@ -42,7 +42,7 @@ export default function LoginPage() {
       <form onSubmit={submit} className="flex flex-col gap-4 pt-8">
         <h1 className="text-3xl font-bold">{t('auth.title')}</h1>
         {notice ? <Notice text={t(notice)} /> : null}
-        <Field noMic label={t('auth.username')} name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" value={username} onChange={(e) => setUsername(e.target.value)} />
+        <MobileField label={t('auth.mobile')} value={mobile} onChange={setMobile} autoComplete="username" />
         <div className="relative">
           <Field label={t('auth.password')} name="password" type={show ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="pr-12" />
           <button type="button" onClick={() => setShow(!show)} aria-label={show ? t('auth.hidePassword') : t('auth.showPassword')} className="absolute right-1 bottom-0 flex size-12 items-center justify-center text-muted">
@@ -50,7 +50,7 @@ export default function LoginPage() {
           </button>
         </div>
         {error ? <Notice tone="danger" text={t(error)} /> : null}
-        <Button type="submit" large loading={busy} disabled={!username || !password}>{busy ? t('auth.signingIn') : t('auth.signIn')}</Button>
+        <Button type="submit" large loading={busy} disabled={!mobile || !password}>{busy ? t('auth.signingIn') : t('auth.signIn')}</Button>
         <p className="text-sm text-muted">{t('auth.help')}</p>
       </form>
     </main>

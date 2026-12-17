@@ -233,3 +233,20 @@ export function Empty({ icon: Icon, title, action }: { icon: LucideIcon; title: 
 export const Panel = ({ children, className }: { children: React.ReactNode; className?: string }) => (
   <div className={clsx('rounded-2xl border border-line bg-surface p-4', className)}>{children}</div>
 );
+
+/** Indian mobile number with a fixed +91 prefix (credentials field: no microphone). */
+export function MobileField({ label, value, onChange, error, hint, autoFocus, autoComplete = 'tel-national' }: { label: string; value: string; onChange: (v: string) => void; error?: string | null; hint?: string; autoFocus?: boolean; autoComplete?: string }) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <div className={clsx('flex min-h-12 items-center rounded-xl border bg-surface focus-within:border-accent', error ? 'border-danger' : 'border-line-strong')}>
+        <span className="num border-r border-line px-3 text-base font-semibold text-ink-2" aria-hidden>+91</span>
+        <input id={id} type="tel" inputMode="numeric" autoComplete={autoComplete} maxLength={14} autoFocus={autoFocus} placeholder="98765 43210"
+          value={value} onChange={(e) => onChange(e.target.value.replace(/[^\d ]/g, ''))} aria-invalid={!!error || undefined}
+          className="num min-w-0 flex-1 bg-transparent px-3 py-2 text-base tracking-wide focus:outline-none" />
+      </div>
+      {error ? <p role="alert" className="text-sm text-danger">{error}</p> : hint ? <p className="text-sm text-muted">{hint}</p> : null}
+    </div>
+  );
+}

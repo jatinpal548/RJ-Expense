@@ -40,7 +40,7 @@ Deno.serve(async (req) => {
   }
 
   if (action === 'accounts') {
-    const { data: profiles } = await admin.from('profiles').select('id, username, role, active, language, created_at').order('role').order('username');
+    const { data: profiles } = await admin.from('profiles').select('id, username, login_phone, role, active, language, must_change_password, created_at').order('role').order('username');
     const signIns = new Map<string, string | null>();
     for (let page = 1; page < 20; page++) {
       const { data } = await admin.auth.admin.listUsers({ page, perPage: 200 });
@@ -74,6 +74,9 @@ Deno.serve(async (req) => {
       const password = randomPassword();
       const { error } = await admin.auth.admin.updateUserById(target.id, { password });
       if (error) return fail(req, 'update_failed', 500);
+      // owner/worker must replace it at next sign-in; existing sessions end
+      await admin.from('profiles').update({ must_change_password: true }).eq('id', target.id);
+      await admin.rpc('admin_revoke_sessions', { p_user: target.id });
       await audit('support.reset_password', target.id, { reason });
       return json(req, { ok: true, temporary_password: password });
     }
