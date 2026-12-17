@@ -24,7 +24,11 @@ if (process.argv.includes('--local')) {
   appendFileSync(file, `${current.endsWith('\n') || !current ? '' : '\n'}VAPID_PUBLIC_KEY=${PUBLIC}\nVAPID_PRIVATE_KEY=${PRIVATE}\nVAPID_SUBJECT=${SUBJECT}\n`);
   console.log('Local VAPID keys written to supabase/functions/.env — restart `supabase functions serve`.');
 } else if (process.argv.includes('--hosted')) {
-  const r = spawnSync('npx', ['supabase', 'secrets', 'set', `VAPID_PUBLIC_KEY=${PUBLIC}`, `VAPID_PRIVATE_KEY=${PRIVATE}`, `VAPID_SUBJECT=${SUBJECT}`],
+  const EXPECTED_REF = 'wxjetymazrymzzgiduvg';
+  let linked = ''; try { linked = readFileSync(new URL('../supabase/.temp/project-ref', import.meta.url), 'utf8').trim(); } catch { /* not linked */ }
+  if (linked !== EXPECTED_REF) { console.error(`Stopped: the CLI is linked to "${linked || 'nothing'}", expected ${EXPECTED_REF}. Nothing was changed.`); process.exit(1); }
+  console.log(`Target project: ${linked}`);
+  const r = spawnSync('npx', ['supabase', 'secrets', 'set', '--yes', `VAPID_PUBLIC_KEY=${PUBLIC}`, `VAPID_PRIVATE_KEY=${PRIVATE}`, `VAPID_SUBJECT=${SUBJECT}`],
     { stdio: ['inherit', 'pipe', 'pipe'], shell: process.platform === 'win32', encoding: 'utf8' });
   const out = `${r.stdout}${r.stderr}`.split(PRIVATE).join('***'); // never echo the private key
   console.log(out.trim());
