@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { clsx } from 'clsx';
-import { Briefcase, Check, Keyboard, MapPin, Mic, Pencil, Square, Volume2, Wallet } from 'lucide-react';
+import { Check, Keyboard, MapPin, Mic, Pencil, Square, Volume2 } from 'lucide-react';
 import { addDays, parseExpenseSpeech, parseRupeesToPaise, paiseToInput, spokenAmount, todayIST, type VoiceIssue } from '@rjps/shared';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
@@ -16,10 +16,10 @@ import { uuid } from '@/lib/files';
 import { Page, TopBar } from '@/components/shell';
 import { CategoryGrid, SelectField } from '@/components/inputs';
 import { categoryIconFor } from '@/components/icons';
-import { AmountField, Button, Notice, Segmented } from '@/components/ui';
+import { AmountField, Button, Notice } from '@/components/ui';
 import { useToast } from '@/components/toast';
 
-interface Item { id: string; amount: string; categoryId: string | null; issues: VoiceIssue[]; funding: 'advance' | 'personal' }
+interface Item { id: string; amount: string; categoryId: string | null; issues: VoiceIssue[] }
 const ISSUE_KEY: Record<VoiceIssue, string> = {
   ambiguous_amount: 'voice.ambiguous', approximate_amount: 'voice.approximate', multiple_categories: 'voice.multipleCategories',
   missing_category: 'voice.missingCategory', missing_amount: 'voice.notUnderstood', too_many_items: 'voice.tooMany',
@@ -45,7 +45,7 @@ export default function VoicePage() {
     const r = parseExpenseSpeech(text);
     setTranscript(r.transcript);
     setIssues(r.issues);
-    setItems(r.drafts.map((d) => ({ id: uuid(), amount: d.amountPaise ? paiseToInput(d.amountPaise) : '', categoryId: d.categoryId, issues: d.issues, funding: 'advance' })));
+    setItems(r.drafts.map((d) => ({ id: uuid(), amount: d.amountPaise ? paiseToInput(d.amountPaise) : '', categoryId: d.categoryId, issues: d.issues })));
     if (r.dayOffset !== null) setDate(addDays(todayIST(), r.dayOffset));
     setEditing(r.status !== 'ok');
     if (r.status === 'no_amount' || r.status === 'empty') void speak(t('voice.notUnderstood'), lang);
@@ -71,8 +71,6 @@ export default function VoicePage() {
   const siteName = ws.sites.find((s) => s.id === siteId)?.name ?? '';
   const parsed = items.map((i) => ({ ...i, paise: parseRupeesToPaise(i.amount) }));
   const total = parsed.reduce((a, i) => a + (i.paise ?? 0), 0);
-  const available = ws.available(siteId);
-  const exceeds = parsed.filter((i) => i.funding === 'advance').reduce((a, i) => a + (i.paise ?? 0), 0) > Math.max(0, available);
   const complete = parsed.length > 0 && parsed.every((i) => i.paise && i.categoryId) && !!siteId;
   const confirmText = !complete ? '' : parsed.length === 1
     ? t('voice.confirmSpeech', { category: catLabel(parsed[0]!.categoryId), amount: spokenAmount(parsed[0]!.paise!, lang), site: siteName })
@@ -82,13 +80,13 @@ export default function VoicePage() {
   const update = (id: string, patch: Partial<Item>) => setItems((xs) => xs.map((x) => (x.id === id ? { ...x, ...patch, issues: [] } : x)));
 
   const submit = async () => {
-    if (!uid || !complete || exceeds) return;
+    if (!uid || !complete) return;
     setSaving(true); setError(null); stopSpeaking();
     let queued = 0;
     for (const i of parsed) {
       const r = await submitWorkerExpense(uid, {
-        id: i.id, site_id: siteId!, category_id: i.categoryId!, amount_paise: i.paise!, advance_paise: i.funding === 'advance' ? i.paise! : 0,
-        personal_paise: i.funding === 'personal' ? i.paise! : 0, business_date: date, payment_method: 'cash', note: transcript.slice(0, 200), no_bill: false,
+        id: i.id, site_id: siteId!, category_id: i.categoryId!, amount_paise: i.paise!, advance_paise: i.paise!,
+        personal_paise: 0, business_date: date, payment_method: 'cash', note: transcript.slice(0, 200), no_bill: false,
       }, []);
       if (r.state === 'queued') queued++;
       if (r.state === 'rejected') {
@@ -140,7 +138,7 @@ export default function VoicePage() {
       <Page footer={
         <>
           <Button large variant="secondary" icon={editing ? Check : Pencil} className="min-h-16 flex-1" onClick={() => setEditing(!editing)}>{editing ? t('common.done') : t('voice.change')}</Button>
-          <Button large variant="success" icon={Check} className="min-h-16 flex-[1.3]" loading={saving} disabled={!complete || exceeds} onClick={submit}>{t('voice.correct')}</Button>
+          <Button large variant="success" icon={Check} className="min-h-16 flex-[1.3]" loading={saving} disabled={!complete} onClick={submit}>{t('voice.correct')}</Button>
         </>
       }>
         <div className="flex flex-col gap-4 pt-4">
@@ -167,12 +165,10 @@ export default function VoicePage() {
                     <span className="num text-2xl font-bold">{inr(i.paise)}</span>
                   </div>
                 )}
-                {exceeds ? <Segmented label={t('funding.title')} value={i.funding} onChange={(v) => update(i.id, { funding: v })} options={[{ value: 'advance', label: t('funding.advance'), icon: Briefcase }, { value: 'personal', label: t('funding.personal'), icon: Wallet }]} /> : null}
               </div>
             );
           })}
           {parsed.length > 1 ? <p className="num text-right text-lg font-semibold">{t('common.total')}: {inr(total)}</p> : null}
-          {exceeds ? <Notice text={t('expense.exceedsAdvance', { available: inr(Math.max(0, available)) })} /> : null}
           {error ? <Notice tone="danger" text={error} /> : null}
           <Button variant="ghost" icon={Volume2} disabled={!confirmText} onClick={() => void speak(confirmText, lang)}>{t('common.listen')}</Button>
         </div>

@@ -31,16 +31,11 @@ export function useCategoryOptions() {
   );
 }
 
-/** Active, non-archived sites for the signed-in worker and the available advance per site (after pending claims). */
+/** Active, non-archived sites for the signed-in worker. */
 export function useWorkerSites() {
   const { profile } = useSession();
   const assignments = useAssignments({ activeOnly: true });
   const sites = useSites();
-  const wallets = useWallets(profile?.id);
   const list = useMemo(() => (assignments.data ?? []).map((a) => sites.data?.find((s) => s.id === a.site_id)).filter((s): s is NonNullable<typeof s> => !!s && !s.archived_at), [assignments.data, sites.data]);
-  const available = (siteId: string | null) => {
-    const w = wallets.data?.find((x) => x.site_id === siteId);
-    return w ? w.advance_held - w.pending_advance : 0;
-  };
-  return { sites: list, available, loading: assignments.isLoading || sites.isLoading };
+  return { sites: list, loading: assignments.isLoading || sites.isLoading };
 }

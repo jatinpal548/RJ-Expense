@@ -36,7 +36,8 @@ export interface Summary {
   closing_advance_held: Paise;
   by_site: { site_id: string; name: string; company_expense: Paise }[];
   by_category: { category_id: string | null; name_en: string | null; name_hi: string | null; icon: string | null; company_expense: Paise }[];
-  by_worker: { worker_id: string; name: string; advance_held: Paise; reimbursement_owed: Paise }[];
+  by_worker: { worker_id: string; name: string; payments: Paise; expenses: Paise; pending: Paise; difference: Paise }[];
+  by_date: { date: string; company_expense: Paise }[];
 }
 
 export interface RecordFilters {
@@ -91,7 +92,8 @@ export async function fetchSummary(f: { from?: string | null; to?: string | null
   data.closing_advance_held = fromDb(data.closing_advance_held);
   data.by_site = data.by_site.map((x) => ({ ...x, company_expense: fromDb(x.company_expense) }));
   data.by_category = data.by_category.map((x) => ({ ...x, company_expense: fromDb(x.company_expense) }));
-  data.by_worker = data.by_worker.map((x) => ({ ...x, advance_held: fromDb(x.advance_held), reimbursement_owed: fromDb(x.reimbursement_owed) }));
+  data.by_worker = data.by_worker.map((x) => ({ ...x, payments: fromDb(x.payments), expenses: fromDb(x.expenses), pending: fromDb(x.pending), difference: fromDb(x.difference) }));
+  data.by_date = (data.by_date ?? []).map((x) => ({ ...x, company_expense: fromDb(x.company_expense) }));
   return data;
 }
 

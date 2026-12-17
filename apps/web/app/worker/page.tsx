@@ -33,9 +33,8 @@ export default function WorkerHome() {
     const text = [
       t('worker.hello', { name: profile?.full_name ?? '' }),
       mySites.length ? t('worker.currentSite', { site: mySites.join(', ') }) : t('worker.noSite'),
-      `${t('worker.remaining')}: ${spokenAmount(totals.held, lang)}`,
-      totals.pending ? `${t('worker.pending')}: ${spokenAmount(totals.pending, lang)}` : '',
-      totals.owed ? `${t('worker.owedToYou')}: ${spokenAmount(totals.owed, lang)}` : '',
+      `${t('worker.myExpenses')}: ${spokenAmount(totals.spent + totals.pending, lang)}`,
+      `${t('worker.received')}: ${spokenAmount(totals.received, lang)}`,
       t('profile.instructions'),
     ].filter(Boolean).join('. ');
     setSpeaking(true);
@@ -58,16 +57,10 @@ export default function WorkerHome() {
           <div className="pb-3"><Notice icon={CloudUpload} text={t('worker.unsynced', { count: unsynced })} action={online ? <Button variant="ghost" loading={syncing} onClick={() => void syncNow()}>{t('worker.sendNow')}</Button> : undefined} /></div>
         ) : null}
 
-        <section aria-label={t('worker.remaining')} className="rounded-2xl bg-hero p-5 text-hero-ink">
-          <p className="text-sm text-hero-muted">{rich(t('worker.remaining'))}</p>
-          <p className="num text-[40px] leading-tight font-bold">{inr(totals.held)}</p>
-          {totals.pendingAdv ? <p className="text-xs text-hero-muted">{t('worker.estimatedAfterPending', { amount: inr(totals.held - totals.pendingAdv) })}</p> : null}
-          <div className="mt-3 grid grid-cols-3 gap-3 border-t border-hero-line pt-3">
-            {([[t('worker.received'), totals.received], [t('worker.spent'), totals.spent], [t('worker.pending'), totals.pending]] as const).map(([label, v]) => (
-              <div key={label}><p className="text-xs leading-tight text-hero-muted">{roman(label)}</p><p className="num font-semibold">{inr(v)}</p></div>
-            ))}
-          </div>
-          {totals.owed > 0 ? <p className="mt-2 text-sm font-medium text-[#7fd8a4]">{t('worker.owedToYou')}: {inr(totals.owed)}</p> : null}
+        <section aria-label={roman(t('worker.myExpenses'))} className="grid grid-cols-2 gap-3 rounded-2xl bg-hero p-5 text-hero-ink">
+          <div><p className="text-sm leading-tight text-hero-muted">{rich(t('worker.myExpenses'))}</p><p className="num text-[28px] leading-tight font-bold">{inr(totals.spent + totals.pending)}</p>
+            {totals.pending ? <p className="text-xs text-hero-muted">{roman(t('worker.pending'))}: {inr(totals.pending)}</p> : null}</div>
+          <div><p className="text-sm leading-tight text-hero-muted">{rich(t('worker.received'))}</p><p className="num text-[28px] leading-tight font-bold">{inr(totals.received)}</p></div>
         </section>
 
         <div className="flex flex-col gap-3 pt-4">

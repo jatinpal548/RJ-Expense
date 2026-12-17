@@ -21,13 +21,10 @@ export const statusLabel = (r: RecordRow) => (r.is_reversed ? t('statuses.revers
 
 export function summaryLines(s: Summary): [string, number][] {
   return [
-    [t('report.advances'), s.period.advances],
+    [t('owner.totalPayments'), s.period.advances - s.period.returns],
     [t('report.companyExpense'), s.period.company_expense],
     [t('report.pending'), s.period.pending_amount],
-    [t('report.returns'), s.period.returns],
-    [t('report.reimbursements'), s.period.reimbursements],
-    [t('report.advanceHeld'), s.balances.advance_held],
-    [t('report.owed'), s.balances.reimbursement_owed],
+    [`${t('owner.difference')} — ${t('owner.differenceNote')}`, s.period.advances - s.period.returns - s.period.worker_expense],
   ];
 }
 

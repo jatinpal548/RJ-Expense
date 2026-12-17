@@ -10,6 +10,7 @@ import { assignWorker, setSiteArchived, unassignWorker } from '@/lib/api';
 import { errorKey } from '@/lib/errors';
 import { invalidate } from '@/lib/query';
 import { categoryName, inr } from '@/lib/format';
+import { roman } from '@/lib/rich';
 import { Page, TopBar } from '@/components/shell';
 import { Breakdown, Figure, RangeChips, rangeOf } from '@/components/finance';
 import { categoryIconFor } from '@/components/icons';
@@ -49,8 +50,8 @@ export default function SiteDetail({ params }: { params: Promise<{ id: string }>
         <Panel>
           {s ? (
             <div className="flex flex-col gap-4">
-              <div className="flex flex-wrap gap-4"><Figure label={t('owner.companyExpense')} amount={s.period.company_expense} /><Figure label={t('owner.moneyGiven')} amount={s.period.advances} /></div>
-              <div className="flex flex-wrap gap-4"><Figure tone="warning" label={t('owner.pendingReview')} amount={s.period.pending_amount} /><Figure label={t('owner.staffFunds')} amount={s.balances.advance_held} sub={t('owner.balancesNote')} /></div>
+              <div className="flex flex-wrap gap-4"><Figure label={t('owner.companyExpense')} amount={s.period.company_expense} /><Figure label={t('owner.totalPayments')} amount={s.period.advances - s.period.returns} /></div>
+              <div className="flex flex-wrap gap-4"><Figure tone="warning" label={t('owner.pendingReview')} amount={s.period.pending_amount} /></div>
               <hr className="border-line" />
               <Breakdown empty={t('owner.noActivity')} items={s.by_category.map((x) => ({ key: x.category_id ?? '-', label: categoryName(x.category_id, null, { en: x.name_en, hi: x.name_hi }), amount: x.company_expense, icon: categoryIconFor(x.category_id) }))} />
             </div>
@@ -65,7 +66,7 @@ export default function SiteDetail({ params }: { params: Promise<{ id: string }>
                 <li key={w.id} className="flex items-center gap-2">
                   <Link href={`/owner/workers/${w.id}`} className="flex min-h-16 flex-1 flex-col justify-center py-2">
                     <span className="font-semibold">{w.full_name}</span>
-                    <span className="text-sm text-muted">{bal ? `${t('workersScreen.remaining')}: ${inr(bal.advance_held)}` : w.username}</span>
+                    <span className="text-sm text-muted">{bal ? `${roman(t('owner.totalExpenses'))}: ${inr(bal.expenses + bal.pending)}` : w.username}</span>
                   </Link>
                   <IconButton icon={UserMinus} label={t('sitesScreen.unassign')} className="text-danger" onClick={() => setConfirm({ kind: 'unassign', workerId: w.id, name: w.full_name })} />
                 </li>

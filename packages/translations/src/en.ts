@@ -157,6 +157,13 @@ export const en = {
     recent: 'Recent activity',
     reviewNow: 'Review {{count}} expenses',
     noActivity: 'No records in this period.',
+    totalPayments: 'Total payments',
+    totalExpenses: 'Total expenses recorded',
+    expensesNote: 'Approved {{approved}} · waiting {{pending}}',
+    difference: 'Payments − expenses',
+    differenceNote: 'Only for matching records. This is not cash in hand.',
+    byWorker: 'By worker',
+    byDate: 'By date',
   },
   ranges: {
     today: 'Today',
@@ -322,6 +329,7 @@ export const en = {
     balancesHidden: 'Tap to show amounts',
     unsynced: '{{count}} not sent yet',
     sendNow: 'Send now',
+    myExpenses: 'Expenses recorded',
   },
   expense: {
     title: 'Add expense',
@@ -350,6 +358,8 @@ export const en = {
     scanReading: 'Reading bill…',
     scanFound: 'Amount found on bill: {{amount}}. Please check.',
     scanNone: 'Amount not found on bill. Please type it.',
+    saveAndAdd: 'Save & add another',
+    addedAnother: 'Saved. Add the next expense.',
   },
   voice: {
     title: 'Speak your expense',
@@ -432,6 +442,15 @@ export const en = {
     upload_failed: 'File upload failed. Try again.',
     network: 'No internet connection.',
     unknown: 'Something went wrong. Please try again.',
+  },
+  share: {
+    title: 'Shared screenshot',
+    question: 'What is this?',
+    asPayment: 'Payment given to a worker',
+    asExpense: 'Company expense',
+    asWorkerExpense: 'Add as my expense',
+    nothing: 'Nothing was shared, or it was already used.',
+    loginFirst: 'Login to save the shared screenshot.',
   },
   report: {
     title: 'Expense report',

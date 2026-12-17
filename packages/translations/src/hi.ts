@@ -166,6 +166,13 @@ export const hi: Dictionary = {
     recent: 'Recent Entries (रीसेंट एंट्रीज़)',
     reviewNow: '{{count}} kharche check karne hain (खर्चे चेक करने हैं)',
     noActivity: 'Is time mein koi entry nahi (कोई एंट्री नहीं)',
+    totalPayments: 'Total Payment (टोटल पेमेंट)',
+    totalExpenses: 'Total Kharcha (टोटल खर्चा)',
+    expensesNote: 'Approved {{approved}} · baaki {{pending}}',
+    difference: 'Payment − Kharcha (पेमेंट − खर्चा)',
+    differenceNote: 'Sirf hisaab milane ke liye. Yeh haath mein cash nahi hai.',
+    byWorker: 'Worker Ke Hisaab Se (वर्कर के हिसाब से)',
+    byDate: 'Date Ke Hisaab Se (डेट के हिसाब से)',
   },
   ranges: {
     today: 'Aaj (आज)',
@@ -331,6 +338,7 @@ export const hi: Dictionary = {
     balancesHidden: 'Amount dekhne ke liye tap karein',
     unsynced: '{{count}} entry abhi send nahi hui (सेंड नहीं हुई)',
     sendNow: 'Abhi Bhejein (अभी भेजें)',
+    myExpenses: 'Aapka Kharcha (आपका खर्चा)',
   },
   expense: {
     title: 'Kharcha Add Karein (खर्चा ऐड करें)',
@@ -359,6 +367,8 @@ export const hi: Dictionary = {
     scanReading: 'Bill padh rahe hain…',
     scanFound: 'Bill par amount mila: {{amount}}. Check karein (चेक करें)',
     scanNone: 'Bill par amount nahi mila. Khud likhein (खुद लिखें)',
+    saveAndAdd: 'Save Karke Aur Add Karein (सेव करके और ऐड करें)',
+    addedAnother: 'Save ho gaya. Agla kharcha add karein (अगला खर्चा ऐड करें)',
   },
   voice: {
     title: 'Bolkar Kharcha Batayein (बोलकर खर्चा बताएं)',
@@ -441,6 +451,15 @@ export const hi: Dictionary = {
     upload_failed: 'File upload nahi hui. Dobara try karein (दोबारा ट्राई करें)',
     network: 'Internet nahi hai (इंटरनेट नहीं है)',
     unknown: 'Kuch gadbad hui. Dobara try karein (दोबारा ट्राई करें)',
+  },
+  share: {
+    title: 'Share Kiya Screenshot (शेयर किया स्क्रीनशॉट)',
+    question: 'Yeh kya hai? (यह क्या है?)',
+    asPayment: 'Worker Ko Payment (वर्कर को पेमेंट)',
+    asExpense: 'Company Kharcha (कंपनी खर्चा)',
+    asWorkerExpense: 'Mera Kharcha Add Karein (मेरा खर्चा ऐड करें)',
+    nothing: 'Kuch share nahi hua, ya pehle use ho chuka hai',
+    loginFirst: 'Shared screenshot save karne ke liye login karein (लॉगिन करें)',
   },
   report: {
     title: 'Kharcha Report (खर्चा रिपोर्ट)',
