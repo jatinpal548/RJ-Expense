@@ -378,6 +378,8 @@ export const en = {
     permissionDenied: 'Microphone is blocked. You can type the expense, or allow microphone in phone settings.',
     openSettings: 'Open settings',
     unavailable: 'Voice typing is not available on this phone. Please type the expense.',
+    browserBlocked: 'This browser (Brave and some others) blocks voice typing. Open the app in Google Chrome, or type instead.',
+    serviceUnreachable: 'Could not reach the speech service. Check internet and try again, or type instead.',
     networkNote: 'Voice may use Google speech service on this phone and may need internet.',
     isCorrect: 'Is this correct?',
     correct: 'Correct',

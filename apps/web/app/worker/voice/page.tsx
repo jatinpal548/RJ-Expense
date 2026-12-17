@@ -96,7 +96,7 @@ export default function VoicePage() {
   const listening = voice.state === 'listening';
   if (!items.length || listening) {
     const errKey = !voice.supported ? 'voice.unavailable' : voice.error === 'permission' ? 'voice.permissionDenied' : voice.error === 'no_speech' ? 'voice.noSpeech'
-      : voice.error === 'unavailable' || voice.error === 'language' ? 'voice.unavailable' : voice.error === 'network' ? 'voice.networkNote' : voice.error ? 'voice.notUnderstood' : null;
+      : voice.error === 'unavailable' || voice.error === 'language' ? 'voice.unavailable' : voice.error === 'network' ? 'voice.serviceUnreachable' : voice.error === 'blocked' ? 'voice.browserBlocked' : voice.error ? 'voice.notUnderstood' : null;
     return (
       <>
         <TopBar title={t('voice.title')} />

@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  * Recognition language is a separate setting from the display language (default: Hindi + Hinglish).
  */
 export type VoiceState = 'idle' | 'listening' | 'done' | 'error';
-export type VoiceError = 'permission' | 'no_speech' | 'unavailable' | 'network' | 'language' | 'other';
+export type VoiceError = 'permission' | 'no_speech' | 'unavailable' | 'network' | 'language' | 'blocked' | 'other';
 export type SpeechLang = 'hi-IN' | 'en-IN';
 
 interface RecResult { isFinal: boolean; 0: { transcript: string } }
@@ -29,6 +29,9 @@ export function speechRecognitionCtor(): RecCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
+/** Brave ships the API but no speech service: every session fails with a "network" error. */
+export const isBlockingBrowser = () => typeof navigator !== 'undefined' && !!(navigator as unknown as { brave?: unknown }).brave;
+
 const LANG_KEY = 'rjps-stt-lang';
 export const getSpeechLang = (): SpeechLang => (typeof localStorage !== 'undefined' && localStorage.getItem(LANG_KEY) === 'en-IN' ? 'en-IN' : 'hi-IN');
 export const setSpeechLang = (l: SpeechLang) => localStorage.setItem(LANG_KEY, l);
@@ -41,6 +44,7 @@ interface Handlers { onStart(): void; onPartial(text: string): void; onFinal(tex
 function startSession(h: Handlers): { stop(): void; abort(): void } | null {
   const Ctor = speechRecognitionCtor();
   if (!Ctor) { h.onError('unavailable'); h.onEnd(false); return null; }
+  if (isBlockingBrowser()) { h.onError('blocked'); h.onEnd(false); return null; }
   active?.cancel(); // never two microphones at once
   const rec = new Ctor();
   rec.lang = getSpeechLang();

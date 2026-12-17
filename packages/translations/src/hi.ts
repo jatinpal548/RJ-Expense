@@ -385,6 +385,8 @@ export const hi: Dictionary = {
     permissionDenied: 'Mic band hai. Kharcha likhkar add karein, ya phone settings mein mic allow karein',
     openSettings: 'Settings Kholein',
     unavailable: 'Is phone/browser par bolkar likhna nahi chalta. Kharcha likhkar add karein (लिखकर ऐड करें)',
+    browserBlocked: 'Is browser (Brave jaise) mein bolkar likhna band hai. App Google Chrome mein kholein, ya likhkar bharein (क्रोम में खोलें)',
+    serviceUnreachable: 'Speech service se connect nahi hua. Internet check karke dobara try karein, ya likhkar bharein',
     networkNote: 'Bolkar likhne ke liye internet chahiye (इंटरनेट चाहिए)',
     isCorrect: 'Kya yeh sahi hai? (क्या यह सही है?)',
     correct: 'Sahi Hai (सही है)',

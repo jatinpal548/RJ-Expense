@@ -8,7 +8,7 @@ import { useDictation, type VoiceError } from '@/lib/voice';
 
 const ERROR_KEY: Record<VoiceError, string> = {
   permission: 'voice.permissionDenied', no_speech: 'voice.noSpeech', unavailable: 'voice.unavailable',
-  network: 'voice.networkNote', language: 'voice.unavailable', other: 'voice.notUnderstood',
+  network: 'voice.serviceUnreachable', language: 'voice.unavailable', blocked: 'voice.browserBlocked', other: 'voice.notUnderstood',
 };
 
 /** A single spoken amount ("Five hundred rupees for petrol", "ढाई सौ") → "500" / "250"; null if unclear. */
