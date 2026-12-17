@@ -1,8 +1,9 @@
 'use client';
-import { Suspense, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Camera, Check, ChevronRight, FormInput, ImageUp, MapPin, ScanText, UserRound, UserSearch } from 'lucide-react';
-import { parseRupeesToPaise, paiseToInput, todayIST, type PaymentOcrResult } from '@rjps/shared';
+import { parsePaymentScreenshot, parseRupeesToPaise, paiseToInput, todayIST, type PaymentOcrResult } from '@rjps/shared';
+import { takeShared } from '@/lib/shareInbox';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { useAssignments, useSites, useWorkers } from '@/lib/hooks';
@@ -60,22 +61,37 @@ function PaymentForm() {
   const workerSites = useMemo(() => (assignments.data ?? []).map((a) => sites.data?.find((s) => s.id === a.site_id)).filter((s): s is NonNullable<typeof s> => !!s && !s.archived_at), [assignments.data, sites.data]);
   const siteId = workerSites.some((s) => s.id === form.siteId) ? form.siteId : workerSites.length === 1 ? workerSites[0]!.id : null;
 
+  const applyOcr = (res: PaymentOcrResult) => {
+    setOcr(res);
+    setForm((f) => ({
+      ...f,
+      amount: res.amountPaise !== null ? paiseToInput(res.amountPaise) : f.amount,
+      date: res.date && res.date <= todayIST() ? res.date : f.date,
+      reference: res.reference ?? f.reference,
+      method: res.method ?? f.method,
+    }));
+  };
   const onScreenshot = async (file: File) => {
     proofs.add(file);
     setMode('reading');
-    try {
-      const res = await readPaymentScreenshot(file);
-      setOcr(res);
-      setForm((f) => ({
-        ...f,
-        amount: res.amountPaise !== null ? paiseToInput(res.amountPaise) : f.amount,
-        date: res.date && res.date <= todayIST() ? res.date : f.date,
-        reference: res.reference ?? f.reference,
-        method: res.method ?? f.method,
-      }));
-    } catch { setOcrNote('payment.readFailed'); }
+    try { applyOcr(await readPaymentScreenshot(file)); } catch { setOcrNote('payment.readFailed'); }
     setMode('form');
   };
+  // shared from Android's share sheet: attach the original as proof and pre-fill from OCR / shared text
+  const shareTaken = useRef(false);
+  useEffect(() => {
+    if (params.get('share') !== '1' || shareTaken.current) return;
+    shareTaken.current = true;
+    void takeShared().then((s) => {
+      if (!s) return;
+      if (s.file && s.file.type.startsWith('image/')) void onScreenshot(s.file);
+      else {
+        if (s.file) proofs.add(s.file);
+        if (s.lines.length) applyOcr(parsePaymentScreenshot(s.lines.map((text) => ({ text }))));
+        setMode('form');
+      }
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async (skipDup = false) => {
     const e: Record<string, string> = {};

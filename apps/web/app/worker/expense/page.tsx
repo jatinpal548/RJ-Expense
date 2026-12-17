@@ -2,13 +2,14 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { MapPin, MessageSquareWarning, Plus, ScanText, SendHorizontal } from 'lucide-react';
-import { parseRupeesToPaise, paiseToInput, todayIST } from '@rjps/shared';
+import { parsePaymentScreenshot, parseRupeesToPaise, paiseToInput, todayIST } from '@rjps/shared';
+import { takeShared } from '@/lib/shareInbox';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { useCategoryOptions, useRecord, useWorkerSites } from '@/lib/hooks';
 import { checkDuplicates, type Method } from '@/lib/api';
 import { submitWorkerExpense } from '@/lib/queue';
-import { readReceipt } from '@/lib/ocr';
+import { readPaymentScreenshot, readReceipt } from '@/lib/ocr';
 import { invalidateFinance } from '@/lib/query';
 import { inr } from '@/lib/format';
 import { uuid } from '@/lib/files';
@@ -23,7 +24,7 @@ import { useToast } from '@/components/toast';
 interface Draft { amount: string; categoryId: string | null; siteId: string | null; date: string; method: Method; note: string; noBill: boolean }
 const blank = (): Draft => ({ amount: '', categoryId: null, siteId: null, date: todayIST(), method: 'cash', note: '', noBill: false });
 
-function ExpenseForm({ initial, correct, reviewReason, scan }: { initial: Draft; correct?: string; reviewReason?: string | null; scan?: boolean }) {
+function ExpenseForm({ initial, correct, reviewReason, scan, shared }: { initial: Draft; correct?: string; reviewReason?: string | null; scan?: boolean; shared?: boolean }) {
   const { t, lang } = useI18n();
   const router = useRouter();
   const { session } = useSession();
@@ -45,6 +46,25 @@ function ExpenseForm({ initial, correct, reviewReason, scan }: { initial: Draft;
   const siteId = form.siteId && ws.sites.some((x) => x.id === form.siteId) ? form.siteId : ws.sites.length === 1 ? ws.sites[0]!.id : form.siteId;
 
   useEffect(() => { if (scan) scanRef.current?.click(); }, [scan]);
+  // shared from Android's share sheet (UPI screenshot / bill / payment text): attach and pre-fill; worker confirms
+  const shareTaken = useRef(false);
+  useEffect(() => {
+    if (!shared || shareTaken.current) return;
+    shareTaken.current = true;
+    void takeShared().then(async (s) => {
+      if (!s) return;
+      if (s.file) proofs.add(s.file);
+      setScanNote(t('expense.scanReading'));
+      try {
+        const res = s.file?.type.startsWith('image/') ? await readPaymentScreenshot(s.file) : s.lines.length ? parsePaymentScreenshot(s.lines.map((text) => ({ text }))) : null;
+        let amount = res?.amountPaise ?? null;
+        if (amount === null && s.file?.type.startsWith('image/')) amount = (await readReceipt(s.file)).amountPaise;
+        if (amount) { set('amount', paiseToInput(amount)); setScanNote(t('expense.scanFound', { amount: inr(amount) })); } else setScanNote(t('expense.scanNone'));
+        if (res?.date && res.date <= todayIST()) set('date', res.date);
+        if (res?.method === 'upi') set('method', 'upi');
+      } catch { setScanNote(t('expense.scanNone')); }
+    });
+  }, [shared]); // eslint-disable-line react-hooks/exhaustive-deps
   const onScan = async (file: File) => {
     proofs.add(file);
     setScanNote(t('expense.scanReading'));
@@ -140,7 +160,7 @@ function Inner() {
       note: r.note ?? '', noBill: r.no_bill,
     }} />;
   }
-  return <ExpenseForm initial={blank()} scan={params.get('mode') === 'scan'} />;
+  return <ExpenseForm initial={blank()} scan={params.get('mode') === 'scan'} shared={params.get('share') === '1'} />;
 }
 
 export default function WorkerExpensePage() { return <Suspense fallback={<Spinner />}><Inner /></Suspense>; }

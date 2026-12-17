@@ -61,7 +61,7 @@ strict CSP and Permissions-Policy in `next.config.ts`.
   amount + category, flags ambiguity ("दो सौ या तीन सौ") and never guesses. Chrome's recognizer needs internet.
 - Large touch targets (≥48px, worker CTAs larger), minimal typing, simple navigation (worker: Home, Hisaab, Profile).
 
-## 5. Direct UPI sharing (Web Share Target) — NOT YET IMPLEMENTED
+## 5. Direct UPI sharing (Web Share Target) — IMPLEMENTED
 
 Reference: https://developer.chrome.com/docs/capabilities/web-apis/web-share-target
 - Add `share_target` to `app/manifest.ts`: POST, `multipart/form-data`, params `title`, `text`, `url`,
@@ -103,36 +103,34 @@ Decisions are recorded in `docs/API_DECISIONS.md`.
 
 ## 9. Handover — current status (2026-12-17)
 
-### Verified (tested)
-- Backend: 54 integration tests (`node scripts/backend-tests.mjs`) passed before the simplification migration
-  (accounting, RLS isolation, storage path guessing, idempotency, concurrency, reversals, deactivation).
-- Shared logic: 49 unit tests; translations parity/key coverage: 3 tests (re-run after Hinglish rewrite: pass).
-- PWA: 14 Playwright E2E tests (`apps/web/tests/e2e/flows.spec.ts`, Pixel 7 profile, production build) passed
-  before branding/Hinglish/simplification: owner login, dashboard, site + worker creation via Edge Function, manual
-  payment, worker expense with bill photo, approval, offline queue survives reload and syncs, voice flow with a
-  simulated speech engine, ambiguity refusal, real Tesseract OCR of a sample UPI screenshot, XLSX export, language switch.
-- Developer panel: sign-in + TOTP enrolment + health/accounts pages verified in the browser.
-- Branding + Hinglish: typecheck, lint and translation coverage pass; login and worker home visually checked at 360px.
+### Verified by automated tests (latest run)
+- Backend: **55/55** (`node scripts/backend-tests.mjs`) — accounting example, simplified rules (expenses without any
+  prior payment, approval without balance limits, payment reversal after expenses), worker/date summaries, RLS
+  isolation, storage path guessing, idempotency, concurrent approvals, deactivation. The script now signs in with the
+  seeded owner password from `supabase/dev-credentials.local.json` instead of resetting it.
+- Unit: shared 49/49, translations 3/3 (parity + every `t()` key exists).
+- Playwright E2E: **15/15** on the production build (Pixel 7 profile): PWA config, Hinglish labels, owner dashboard
+  (payments / expenses / reconciliation note, no balances), site + worker creation, manual payment, worker expense
+  with bill photo + approval, expenses independent of payments + "Save & add another", offline queue, voice flow
+  (simulated speech engine) and ambiguity refusal, Tesseract OCR, Excel export, language switch, **share target**
+  (multipart POST through the service worker → /share → payment form pre-filled, proof attached, item consumed).
+- Production build (`next build`) and `next start` succeed.
 
-### Done in code but NOT re-tested
-- **Simplified recording workflow — complete (committed).** Migration
-  `supabase/migrations/20261217000006_simplified_recording.sql` (applied locally): approval no longer needs an
-  available advance, reversals are not blocked by negative balances, `summary()` adds `by_worker` and `by_date`.
-  Frontend: owner dashboard (total payments, total expenses, reconciliation difference with "not cash in hand" note,
-  by site/worker/category/date; return/reimburse menu removed), workers list/detail (payments vs expenses),
-  site detail (no balances), worker home (only "Aapka Kharcha" and "Mile Paise", no balance card), worker expense
-  form (no funding/split/over-advance; always `advance_paise = amount`; "Save & add another"), voice flow (no funding
-  or limit checks), report summary (payments, approved expenses, pending, difference).
-  Checks run: `tsc`, `eslint`, translation coverage — pass. Not run: backend tests and Playwright E2E.
-- **Remaining for this workflow:** update `scripts/backend-tests.mjs` (the `insufficient_advance` and
-  `reversal_negative` cases now succeed by design) and `apps/web/tests/e2e/flows.spec.ts` (₹750 balance and split
-  suggestion steps), then re-run both. Old return/reimburse pages (`/owner/return`, `/owner/reimburse`) still exist
-  but are no longer linked.
-- **Direct UPI sharing (section 5): not started.**
+### Implemented
+- Simplified recording workflow (migration `20261217000006_simplified_recording.sql`, applied locally).
+- Direct sharing: `app/manifest.ts` `share_target` → `public/sw.js` stores the shared file/text in IndexedDB
+  (`rjps-share`/`inbox`, ≤10 MB, image/PDF only) and redirects to `/share` (`app/share/page.tsx`). Owner picks
+  Payment or Company expense; worker goes to Add expense. Forms (`app/owner/payment`, `app/owner/expense`,
+  `app/worker/expense`, `?share=1`) attach the original as proof, run OCR (or parse shared text) and pre-fill;
+  nothing is saved until the user presses Save. Duplicate UTR/image warnings on all three forms; the shared item is
+  deleted once taken. Logged-out shares wait on the device; the `/` gate resumes `/share` after login.
+- Return/reimbursement pages and `SettleForm` removed (no longer in the workflow). Historical records of those
+  kinds still display; the backend RPCs remain.
 
-### Never tested
-- Real Hindi/Hinglish speech recognition and Hindi TTS voices on an Android phone; Hindi bill OCR; camera capture
-  and PWA install on a phone over HTTPS; printed PDF reports.
+### Not tested (needs a real phone)
+- Sharing from PhonePe/Google Pay/Paytm/BHIM/gallery into the **installed** PWA (requires HTTPS or the Chrome
+  insecure-origin flag / `adb reverse`; Android only lists installed PWAs that declare `share_target`).
+- Real Hindi/Hinglish speech recognition, Hindi TTS voices, Hindi bill OCR, camera capture, PDF printing.
 
 ## 10. Local startup (Windows)
 

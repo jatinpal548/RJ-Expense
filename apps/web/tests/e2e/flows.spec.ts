@@ -44,10 +44,12 @@ test('Hinglish mode shows Roman labels with Devanagari help', async ({ browser }
   await ctx.close();
 });
 
-test('owner dashboard shows period flows and current balances', async () => {
+test('owner dashboard shows recorded payments, expenses and reconciliation', async () => {
   await go(owner, '/owner');
-  await expect(owner.getByText('Company expense', { exact: true }).first()).toBeVisible();
-  await expect(owner.getByText('Money with workers', { exact: true })).toBeVisible();
+  await expect(owner.getByText('Total payments', { exact: true })).toBeVisible();
+  await expect(owner.getByText('Total expenses recorded', { exact: true })).toBeVisible();
+  await expect(owner.getByText('Only for matching records. This is not cash in hand.')).toBeVisible();
+  await expect(owner.getByText('Money with workers', { exact: true })).toHaveCount(0);
   await expect(owner.getByRole('button', { name: 'Record payment' })).toBeVisible();
 });
 
@@ -91,7 +93,7 @@ test('worker signs in and sees the money received', async ({ browser }) => {
   worker = await workerCtx.newPage();
   await login(worker, workerUser, workerPassword);
   await expect(worker.getByRole('heading', { name: `Namaste, ${workerName}` })).toBeVisible();
-  await expect(worker.getByRole('region', { name: 'Money left with you' })).toContainText('₹1,000');
+  await expect(worker.getByRole('region', { name: 'Expenses recorded' })).toContainText('₹1,000'); // payments received
 });
 
 test('worker adds a manual expense with a bill photo; owner approves; balance drops', async () => {
@@ -111,20 +113,19 @@ test('worker adds a manual expense with a bill photo; owner approves; balance dr
   await expect(owner.getByText('Approved', { exact: true }).first()).toBeVisible();
 
   await go(worker, '/worker');
-  await expect(worker.getByRole('region', { name: 'Money left with you' })).toContainText('₹750');
+  await expect(worker.getByRole('region', { name: 'Expenses recorded' })).toContainText('₹250');
 });
 
-test('over-advance expense is not silently converted: split suggestion', async () => {
+test('expenses are independent of payments; save & add another keeps the form open', async () => {
   await go(worker, '/worker/expense');
-  await worker.getByLabel('Amount').fill('900');
+  await worker.getByLabel('Amount').fill('5000'); // far more than the ₹1,000 received — no limit, no warning
   await worker.getByRole('radio', { name: 'Travel' }).click();
-  await expect(worker.getByText(/more than the company money you hold \(₹750\)/)).toBeVisible();
-  await worker.getByRole('button', { name: /Use ₹750 company money \+ ₹150 own pocket/ }).click();
-  await expect(worker.getByLabel('From company money')).toHaveValue('750');
-  await worker.getByRole('button', { name: 'Send for approval' }).click();
-  await worker.waitForURL(/\/worker$/);
+  await expect(worker.getByText(/company money you hold/)).toHaveCount(0);
+  await worker.getByRole('button', { name: 'Save & add another' }).click();
+  await expect(worker.getByLabel('Amount')).toHaveValue('');
+  await expect(worker).toHaveURL(/\/worker\/expense/);
   await go(worker, '/worker/records');
-  await expect(worker.getByRole('link', { name: /Travel, ₹900/ })).toBeVisible();
+  await expect(worker.getByRole('link', { name: /Travel, ₹5,000/ })).toBeVisible();
 });
 
 test('offline expense is queued on the phone and sent when back online', async () => {
@@ -215,4 +216,31 @@ test('language switch: worker changes to Hindi in profile', async () => {
   await worker.getByRole('radio', { name: /Hinglish/ }).click();
   await expect(worker.getByRole('link', { name: 'Hisaab' })).toBeVisible();
   await workerCtx.close();
+});
+
+test('share target: a UPI screenshot shared from Android opens the payment form pre-filled (owner confirms)', async () => {
+  // make sure the service worker controls the page, then send the same multipart POST Android sends
+  await go(owner, '/owner');
+  await owner.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await owner.reload();
+  await owner.waitForFunction(() => !!navigator.serviceWorker.controller);
+  const png = readFileSync(join(__dirname, '../fixtures/upi-success.png')).toString('base64');
+  const finalUrl = await owner.evaluate(async (b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const fd = new FormData();
+    fd.append('text', 'Paid via UPI');
+    fd.append('media', new File([bytes], 'upi.png', { type: 'image/png' }));
+    const res = await fetch('/share-target', { method: 'POST', body: fd });
+    return res.url;
+  }, png);
+  expect(finalUrl).toMatch(/\/share$/);
+  await go(owner, '/share');
+  await expect(owner.getByRole('img', { name: 'Shared screenshot' })).toBeVisible();
+  await owner.getByRole('button', { name: 'Payment given to a worker' }).click();
+  await expect(owner.getByLabel('Amount')).toHaveValue('2500', { timeout: 90_000 });
+  await expect(owner.getByLabel('Reference / UTR')).toHaveValue('634512987654');
+  await expect(owner.getByRole('img', { name: 'Proofs' })).toBeVisible(); // original attached as evidence
+  // nothing is saved without confirmation; the shared item is consumed (no double use)
+  await go(owner, '/share');
+  await expect(owner.getByText('Nothing was shared, or it was already used.')).toBeVisible();
 });

@@ -10,6 +10,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { randomUUID, createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
+import fs from 'node:fs';
 
 function env() {
   if (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.SUPABASE_ANON_KEY) {
@@ -62,14 +63,19 @@ console.log(`\nRJPS backend tests — ${E.url} (run ${run})\n`);
 // a single owner is enforced by a unique index; reuse an existing owner if the stack already has one
 let ownerUser;
 const existingOwner = unwrap(await admin.from('profiles').select('id, username').eq('role', 'owner').maybeSingle());
+let ownerPassword = 'Test-pass-1234';
 if (existingOwner) {
   ownerUser = existingOwner.username;
-  unwrap(await admin.auth.admin.updateUserById(existingOwner.id, { password: 'Test-pass-1234' }));
+  // reuse the seeded dev password instead of overwriting it; reset only if none is recorded
+  let seeded = null;
+  try { seeded = JSON.parse(fs.readFileSync(new URL('../supabase/dev-credentials.local.json', import.meta.url), 'utf8')).accounts.find((a) => a.username === ownerUser)?.password; } catch {}
+  if (seeded) ownerPassword = seeded;
+  else unwrap(await admin.auth.admin.updateUserById(existingOwner.id, { password: ownerPassword }));
 } else {
   ownerUser = `owner_${run}`;
   await createBusinessUser('owner', ownerUser);
 }
-const owner = await signIn(ownerUser);
+const owner = await signIn(ownerUser, ownerPassword);
 
 const siteX = randomUUID(), siteY = randomUUID();
 await rpc(owner, 'save_site', { p_id: siteX, p_name: `Site X ${run}`, p_location: 'Indore' });
@@ -168,23 +174,37 @@ await test('zero / negative amount is refused', () => rejects(wA.rpc('submit_exp
 await test('allocation must add up', () => rejects(wA.rpc('submit_expense', { p: { id: randomUUID(), site_id: siteX, category_id: 'food', amount_paise: 100, advance_paise: 50, personal_paise: 10, business_date: today } }), 'allocation_mismatch'));
 await test('worker cannot submit for an unassigned site', () => rejects(wB.rpc('submit_expense', { p: { id: randomUUID(), site_id: siteY, category_id: 'food', amount_paise: 100, advance_paise: 0, personal_paise: 100, business_date: today } }), 'not_assigned'));
 const big = randomUUID();
-await test('approval beyond available advance is blocked (no negative balance)', async () => {
-  await rpc(wA, 'submit_expense', { p: { id: big, site_id: siteX, category_id: 'tools', amount_paise: 900_000, advance_paise: 900_000, personal_paise: 0, business_date: today } });
-  await rejects(owner.rpc('review_expense', { p_record: big, p_approve: true }), 'insufficient_advance');
+const noPay = randomUUID();
+await test('expense larger than payments is recorded and approved (no balance limits)', async () => {
+  await rpc(wA, 'submit_expense', { p: { id: noPay, site_id: siteX, category_id: 'tools', amount_paise: 900_000, advance_paise: 900_000, personal_paise: 0, business_date: today } });
+  eq((await rpc(owner, 'review_expense', { p_record: noPay, p_approve: true })).status, 'approved');
+  await rpc(wA, 'submit_expense', { p: { id: big, site_id: siteX, category_id: 'tools', amount_paise: 50_000, advance_paise: 50_000, personal_paise: 0, business_date: today } });
+});
+await test('worker with no payments at all can record an expense', async () => {
+  // worker B has received nothing at Site X yet
+  const id = randomUUID();
+  eq((await rpc(wB, 'submit_expense', { p: { id, site_id: siteX, category_id: 'food', amount_paise: 12_000, advance_paise: 12_000, personal_paise: 0, business_date: today } })).status, 'pending');
+  eq((await rpc(owner, 'review_expense', { p_record: id, p_approve: true })).status, 'approved');
 });
 const fixed = randomUUID();
-await test('reject with reason → corrected resubmission with split funding → approve', async () => {
+await test('reject with reason → corrected resubmission → approve; rejected stays out of totals', async () => {
   await rejects(owner.rpc('review_expense', { p_record: big, p_approve: false, p_reason: '' }), 'reason_required');
-  eq((await rpc(owner, 'review_expense', { p_record: big, p_approve: false, p_reason: 'Split the amount' })).status, 'rejected');
-  await rpc(wA, 'submit_expense', { p: { id: fixed, site_id: siteX, category_id: 'tools', amount_paise: 900_000, advance_paise: 500_000, personal_paise: 400_000, business_date: today, supersedes: big } });
+  const before = (await rpc(owner, 'summary', { p_site: siteX })).period.company_expense;
+  eq((await rpc(owner, 'review_expense', { p_record: big, p_approve: false, p_reason: 'Add the bill' })).status, 'rejected');
+  eq((await rpc(owner, 'summary', { p_site: siteX })).period.company_expense, before);
+  await rpc(wA, 'submit_expense', { p: { id: fixed, site_id: siteX, category_id: 'tools', amount_paise: 45_000, advance_paise: 45_000, personal_paise: 0, business_date: today, supersedes: big } });
   eq((await rpc(owner, 'review_expense', { p_record: fixed, p_approve: true })).status, 'approved');
-  const s = await rpc(owner, 'summary', { p_site: siteX });
-  eq(s.balances.advance_held, 0);
-  eq(s.balances.reimbursement_owed, 400_000);
-  eq(s.period.company_expense, 1_550_000);
+  eq((await rpc(owner, 'summary', { p_site: siteX })).period.company_expense, before + 45_000);
   const old = unwrap(await owner.from('records').select('status, review_reason').eq('id', big).single());
   eq(old.status, 'rejected');
-  eq(old.review_reason, 'Split the amount');
+  eq(old.review_reason, 'Add the bill');
+});
+await test('summary reports worker-wise payments, expenses and date-wise totals', async () => {
+  const s = await rpc(owner, 'summary', { p_site: siteX });
+  const a = s.by_worker.find((w) => w.worker_id === A);
+  ok(a, 'worker A in by_worker');
+  eq(a.difference, a.payments - a.expenses, 'difference is payments − approved expenses');
+  ok(s.by_date.some((d) => d.date === today), 'today in by_date');
 });
 await test('rejected record cannot be approved later', () => rejects(owner.rpc('review_expense', { p_record: big, p_approve: true }), 'already_reviewed'));
 
@@ -207,19 +227,13 @@ await test('parallel retries of one expense submission create one record', async
   eq(rows.length, 1);
   await rpc(owner, 'review_expense', { p_record: id, p_approve: true });
 });
-await test('simultaneous approvals cannot overdraw the advance', async () => {
-  // B holds ₹2,000 − ₹100 = ₹1,900 at site X; three ₹800 claims → only two can be approved
+await test('simultaneous approvals each post exactly once', async () => {
   const ids = [randomUUID(), randomUUID(), randomUUID()];
   for (const id of ids) await rpc(wB, 'submit_expense', { p: { id, site_id: siteX, category_id: 'food', amount_paise: 80_000, advance_paise: 80_000, personal_paise: 0, business_date: today } });
   const rs = await Promise.all(ids.map((id) => owner.rpc('review_expense', { p_record: id, p_approve: true })));
-  eq(rs.filter((r) => !r.error).length, 2, 'approved count');
-  ok(rs.some((r) => r.error && r.error.message.includes('insufficient_advance')));
-  const w = (await rpc(owner, 'wallet_balances', { p_worker: B, p_site: siteX }))[0];
-  eq(Number(w.advance_held), 30_000);
-});
-await test('simultaneous returns cannot exceed balance', async () => {
-  const rs = await Promise.all([0, 1].map(() => owner.rpc('record_return', { p: { id: randomUUID(), worker_id: B, site_id: siteX, amount_paise: 20_000, business_date: today } })));
-  eq(rs.filter((r) => !r.error).length, 1);
+  eq(rs.filter((r) => !r.error).length, 3, 'approved count');
+  const n = unwrap(await admin.from('ledger_postings').select('id').in('record_id', ids).eq('account', 'company_expense'));
+  eq(n.length, 3);
 });
 await test('double approval click is idempotent', async () => {
   const id = randomUUID();
@@ -241,12 +255,17 @@ await test('reversing an approved expense restores balances and keeps history', 
   eq(orig.is_reversed, true); eq(orig.status, 'approved');
 });
 await test('a record can be reversed only once', () => rejects(owner.rpc('reverse_record', { p_id: randomUUID(), p_original: e2, p_reason: 'again' }), 'already_reversed'));
-await test('reversing an advance that is already spent is blocked', () => rejects(owner.rpc('reverse_record', { p_id: randomUUID(), p_original: adv1, p_reason: 'test' }), 'reversal_negative'));
-await test('site balances do not mix (Site Y has its own wallet)', async () => {
+await test('a payment can be reversed even after expenses were recorded (no balance blocks)', async () => {
+  const r = await rpc(owner, 'reverse_record', { p_id: randomUUID(), p_original: idem, p_reason: 'Entered for wrong worker' });
+  eq(r.status, 'posted');
+  const orig = unwrap(await owner.from('record_list').select('is_reversed').eq('id', idem).single());
+  eq(orig.is_reversed, true);
+});
+await test('site totals do not mix (Site Y payments stay on Site Y)', async () => {
+  const before = (await rpc(owner, 'summary', { p_site: siteX })).period.advances;
   await rpc(owner, 'record_advance', { p: { id: randomUUID(), worker_id: A, site_id: siteY, amount_paise: 30_000, business_date: today, payment_method: 'cash' } });
-  const y = (await rpc(owner, 'wallet_balances', { p_worker: A, p_site: siteY }))[0];
-  eq(Number(y.advance_held), 30_000);
-  await rejects(owner.rpc('record_return', { p: { id: randomUUID(), worker_id: A, site_id: siteX, amount_paise: 300_000, business_date: today } }), 'over_return');
+  eq((await rpc(owner, 'summary', { p_site: siteY })).period.advances, 30_000);
+  eq((await rpc(owner, 'summary', { p_site: siteX })).period.advances, before);
 });
 await test('date filters use business dates (yesterday excluded from today)', async () => {
   const y = new Date(Date.now() + 330 * 60000 - 86_400_000).toISOString().slice(0, 10);

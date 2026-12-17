@@ -19,6 +19,13 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
       { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
+    // Android share sheet → RJ Expense (installed PWA only). Files are stored on the device by sw.js.
+    share_target: {
+      action: '/share-target',
+      method: 'POST',
+      enctype: 'multipart/form-data',
+      params: { title: 'title', text: 'text', url: 'url', files: [{ name: 'media', accept: ['image/*', 'application/pdf'] }] },
+    },
     shortcuts: [
       { name: 'बोलकर खर्च जोड़ें', url: '/worker/voice', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
       { name: 'Record payment', url: '/owner/payment', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
