@@ -1,0 +1,16 @@
+{
+  "name": "rj-power-solutions",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "test:backend": "node scripts/backend-tests.mjs",
+    "db:start": "npx supabase start",
+    "db:reset": "npx supabase db reset",
+    "mobile": "npm run start -w apps/mobile",
+    "console": "npm run dev -w apps/developer-panel"
+  }
+}

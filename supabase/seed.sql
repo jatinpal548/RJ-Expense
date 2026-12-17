@@ -1,0 +1,1 @@
+-- Development seed is created by scripts/seed-dev.mjs through the Auth admin API and RPCs (synthetic data only).

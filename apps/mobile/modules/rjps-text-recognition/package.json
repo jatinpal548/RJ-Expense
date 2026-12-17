@@ -1,0 +1,7 @@
+{
+  "name": "rjps-text-recognition",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.ts",
+  "description": "On-device text recognition (Google ML Kit, Latin + Devanagari) for bills and payment screenshots."
+}
