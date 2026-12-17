@@ -42,6 +42,7 @@ const data = {};
 for (const t of tables) {
   const rows = []; for (let from = 0; ; from += 1000) {
     const { data: page, error } = await admin.from(t).select('*').range(from, from + 999);
+    if (error && t.startsWith('push_') && /does not exist|schema cache/i.test(error.message)) break; // migration 09 not applied yet
     if (error) die(`Backup of ${t} failed: ${error.message}`);
     rows.push(...page); if (page.length < 1000) break;
   }

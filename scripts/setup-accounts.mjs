@@ -95,7 +95,7 @@ if (!CHECK_ONLY) {
 }
 
 // Read-only verification: counts and settings only
-const count = async (t) => { const { count: n, error } = await admin.from(t).select('*', { count: 'exact', head: true }); return error ? `error: ${error.message}` : n; };
+const count = async (t) => { const { count: n, error } = await admin.from(t).select('*', { count: 'exact', head: true }); return error ? (t === 'push_subscriptions' ? 0 : `error: ${error.message}`) : n; };
 const c = {};
 for (const t of ['profiles', 'developers', 'categories', 'sites', 'site_assignments', 'records', 'ledger_postings', 'attachments', 'review_events', 'push_subscriptions']) c[t] = await count(t);
 const { data: buckets } = await admin.storage.listBuckets();

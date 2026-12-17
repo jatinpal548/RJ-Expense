@@ -27,8 +27,10 @@ alter table public.ledger_postings disable trigger user;
 alter table public.audit_events disable trigger user;
 alter table public.records disable trigger user;
 
-delete from public.push_events;
-delete from public.push_subscriptions;
+do $$ begin -- push tables exist only once migration 09 is applied
+  if to_regclass('public.push_events') is not null then delete from public.push_events; end if;
+  if to_regclass('public.push_subscriptions') is not null then delete from public.push_subscriptions; end if;
+end $$;
 delete from public.attachments;
 delete from public.review_events;
 delete from public.ledger_postings;
@@ -63,7 +65,6 @@ select
   (select count(*) from public.ledger_postings) as ledger_postings,
   (select count(*) from public.attachments) as attachments,
   (select count(*) from storage.objects where bucket_id = 'proofs') as proof_files,
-  (select count(*) from public.push_subscriptions) as push_subscriptions,
   (select count(*) from public.categories) as categories;
 
 commit;
