@@ -97,17 +97,17 @@ if (!CHECK_ONLY) {
 // Read-only verification: counts and settings only
 const count = async (t) => { const { count: n, error } = await admin.from(t).select('*', { count: 'exact', head: true }); return error ? `error: ${error.message}` : n; };
 const c = {};
-for (const t of ['profiles', 'developers', 'categories', 'sites', 'site_assignments', 'records', 'ledger_postings', 'attachments', 'review_events']) c[t] = await count(t);
+for (const t of ['profiles', 'developers', 'categories', 'sites', 'site_assignments', 'records', 'ledger_postings', 'attachments', 'review_events', 'push_subscriptions']) c[t] = await count(t);
 const { data: buckets } = await admin.storage.listBuckets();
 const proofs = buckets?.find((b) => b.id === 'proofs');
 const { data: objs } = await admin.storage.from('proofs').list('', { limit: 1 });
 const { error: revokeErr } = await admin.rpc('admin_revoke_sessions', { p_user: '00000000-0000-0000-0000-000000000000' });
 const settings = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } }).then((r) => r.json()).catch(() => null);
 const { count: owners } = await admin.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'owner');
-const dataRows = c.sites + c.site_assignments + c.records + c.ledger_postings + c.attachments + c.review_events;
+const dataRows = c.sites + c.site_assignments + c.records + c.ledger_postings + c.attachments + c.review_events + c.push_subscriptions;
 const checks = [
   ['9 system categories', c.categories === 9],
-  ['No sites, workers, payments, expenses or proofs', dataRows === 0 && (objs?.length ?? 0) === 0 && c.profiles <= 1],
+  ['No sites, workers, payments, expenses, proofs or test devices', dataRows === 0 && (objs?.length ?? 0) === 0 && c.profiles <= 1],
   ['Exactly one Owner', owners === 1],
   ['Developer account', c.developers === 1],
   ['Proof storage is private', proofs && !proofs.public],

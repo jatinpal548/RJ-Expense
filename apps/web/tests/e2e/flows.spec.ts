@@ -282,11 +282,47 @@ test('OCR in the browser: dark-mode, rotated and failed screenshots (synthetic s
     ['bhim_failed.png', '600', /FAILED/],
   ];
   for (const [file, amount, status] of cases) {
+    // each screenshot starts from an empty form (the form keeps a draft, and OCR never overwrites typed values)
+    await owner.evaluate(() => new Promise((done) => {
+      const req = indexedDB.open('rjps-local');
+      req.onsuccess = () => { const tx = req.result.transaction('drafts', 'readwrite'); tx.objectStore('drafts').clear(); tx.oncomplete = () => { req.result.close(); done(null); }; };
+      req.onerror = () => done(null);
+    }));
     await go(owner, '/owner/payment');
-    await owner.locator('input[type=file]:not([capture])').setInputFiles(join(__dirname, '../fixtures/ocr', file));
+    await owner.locator('input[type=file]:not([capture])').first().setInputFiles(join(__dirname, '../fixtures/ocr', file));
     await expect(owner.getByLabel('Amount')).toHaveValue(amount, { timeout: 120_000 });
     await expect(owner.getByText(status).first()).toBeVisible();
     // failed payments are flagged and need an explicit confirmation checkbox before saving
     if (file === 'bhim_failed.png') await expect(owner.getByRole('checkbox', { name: /payment was successful/ })).toBeVisible();
   }
+});
+
+test('The3rdFloor Co. attribution and the notifications switch (permission only on tap)', async ({ browser }) => {
+  const anon = await browser.newContext();
+  const p = await anon.newPage();
+  await go(p, '/login');
+  await expect(p.getByText('Developed & Managed by The3rdFloor Co.')).toBeVisible();
+  await anon.close();
+  // headless Chromium always reports "denied"; simulate a fresh phone whose user then says "Block"
+  await owner.addInitScript(() => {
+    const w = window as unknown as { __asked?: number };
+    Object.defineProperty(Notification, 'permission', { get: () => sessionStorage.getItem('perm') ?? 'default' });
+    Notification.requestPermission = async () => {
+      sessionStorage.setItem('asked', String(Number(sessionStorage.getItem('asked') ?? 0) + 1));
+      sessionStorage.setItem('perm', 'denied');
+      w.__asked = 1;
+      return 'denied';
+    };
+  });
+  await go(owner, '/owner/profile');
+  await expect(owner.getByText('Developed & Managed by The3rdFloor Co.')).toBeVisible();
+  const enable = owner.getByRole('button', { name: 'Enable notifications' });
+  await expect(enable).toBeVisible();
+  expect(await owner.evaluate(() => sessionStorage.getItem('asked'))).toBeNull(); // opening the page never prompts
+  await enable.click();
+  await expect(owner.getByText('Notifications are blocked for this app.')).toBeVisible();
+  await go(owner, '/owner/profile'); // after a "Block", no button and no new prompt
+  await expect(owner.getByText('Notifications are blocked for this app.')).toBeVisible();
+  await expect(enable).toHaveCount(0);
+  expect(await owner.evaluate(() => sessionStorage.getItem('asked'))).toBe('1');
 });

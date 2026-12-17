@@ -11,7 +11,7 @@ mandatory advances, spending limits and funding splits are **no longer** require
 | **PWA (active product)** | `apps/web` | Next.js 16.5 (App Router) + React 19.3 + TypeScript + Tailwind 4, same stack as DeadlineIQ. Installable on Android from Chrome; works in desktop/tablet browsers. |
 | Shared domain logic | `packages/shared` | money (integer paise), IST business dates, deterministic Hindi/English/Hinglish voice parser, OCR parsers, zod schemas. Vitest tests. |
 | Translations | `packages/translations` | `en.ts` (English) and `hi.ts` (**Hinglish**, code `hi`). Parity + key-coverage test. |
-| Backend | `supabase/` | Postgres + RLS + security-definer RPCs, private `proofs` Storage bucket, Edge Functions `admin-users` (owner provisions workers) and `dev-console`. |
+| Backend | `supabase/` | Postgres + RLS + security-definer RPCs, private `proofs` Storage bucket, Edge Functions `admin-users` (owner provisions workers), `dev-console` and `push` (Web Push, VAPID). |
 | Developer panel | `apps/developer-panel` | React + Vite, private technical console (allowlisted developer identity + TOTP MFA). No business operations, no amounts. |
 | Frozen native app | `apps/mobile` | React Native/Expo. **Frozen — never modify, never build APKs.** Tag `pre-pwa-migration`; backup bundle `E:\RJPS-backup-pre-pwa.bundle`. |
 
@@ -67,6 +67,9 @@ strict CSP and Permissions-Policy in `next.config.ts`.
 - Use the full logo on light backgrounds (loading, language, login screens); use the symbol for small spaces
   (headers, nav, favicon, PWA icons, developer panel `apps/developer-panel/public/mark.png`). Never distort it.
   Components: `apps/web/components/brand.tsx` (`BrandLogo`, `BrandMark`).
+- Developer attribution **"Developed & Managed by The3rdFloor Co."** (`Attribution` in `brand.tsx`): login footer,
+  Owner and Worker profile footers (`ProfileView`), developer console footer (`.credit`). Quiet secondary text; the RJ logo
+  stays the primary identity.
 
 ## 4. Language and accessibility
 
@@ -149,53 +152,53 @@ Decisions are recorded in `docs/API_DECISIONS.md`.
 - Do not deploy to Vercel and do not create hosted Supabase projects — production is configured manually by the owner.
 - Keep the PWA and developer panel running for localhost testing. Commit locally with the attribution line; never push.
 
-## 9. Handover — current status (2026-12-17)
+## 9. Handover — final delivery status (2026-12-18)
 
-### Verified by automated tests (latest run)
-- Backend: **55/55** (`node scripts/dev/backend-tests.mjs`) — accounting example, simplified rules (expenses without any
-  prior payment, approval without balance limits, payment reversal after expenses), worker/date summaries, RLS
-  isolation, storage path guessing, idempotency, concurrent approvals, deactivation. The script now signs in with the
-  seeded owner password from `supabase/dev-credentials.local.json` instead of resetting it.
-- Unit: shared 49/49, translations 3/3 (parity + every `t()` key exists).
-- Playwright E2E: **15/15** on the production build (Pixel 7 profile): PWA config, Hinglish labels, owner dashboard
-  (payments / expenses / reconciliation note, no balances), site + worker creation, manual payment, worker expense
-  with bill photo + approval, expenses independent of payments + "Save & add another", offline queue, voice flow
-  (simulated speech engine) and ambiguity refusal, Tesseract OCR, Excel export, language switch, **share target**
-  (multipart POST through the service worker → /share → payment form pre-filled, proof attached, item consumed).
-- Production build (`next build`) and `next start` succeed.
+### Push notifications (Web Push, VAPID, no Firebase)
+- Migration `20261218000009_push_notifications.sql`: `push_subscriptions` (one row per device endpoint, cascade on user
+  delete) and `push_events` (primary key `(event, ref)` = de-duplication). RLS on, no policies: only the `push` function
+  (service role) touches them.
+- Edge Function `push`: `config` (public key), `subscribe`, `unsubscribe`, `notify`. `notify` re-reads the record and
+  only sends if the caller really caused the event: payment (owner → that worker), expense submitted (worker → owner),
+  approved / rejected (owner → that worker), site assigned (owner → that worker). Text is generic and in the recipient's
+  language — no amounts, names or sites on the lock screen; tapping opens `/worker/records/<id>`, `/owner/records/<id>`
+  or `/worker`. 404/410 endpoints are deleted. Deactivation (`admin-users`, `dev-console`) deletes the user's devices;
+  logout detaches the device (`lib/push.ts` `detachDevice`); sign-in re-links it if permission was already granted.
+- Browser: `lib/push.ts`; Profile → Notifications (`Enable notifications` asks permission only on tap; a denial shows
+  guidance and is never re-prompted; "Turn off on this phone"). `public/sw.js` (`rjps-v4`) handles `push` and
+  `notificationclick`. `notify()` is fire-and-forget after `submit_expense`, `review_expense`, `record_advance`,
+  `assign_worker` succeed — it can never block or fail a save; retries/offline re-sync are de-duplicated server-side.
+- Keys: `node scripts/push-keys.mjs --hosted` (Supabase secrets `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`,
+  `VAPID_SUBJECT`; private key never printed) or `--local` (`supabase/functions/.env`). The PWA needs **no** extra env
+  var (public key comes from `push` → `config`). Without keys the Notifications section simply stays hidden.
 
-### Implemented
-- Simplified recording workflow (migration `20261217000006_simplified_recording.sql`, applied locally).
-- Direct sharing: `app/manifest.ts` `share_target` → `public/sw.js` stores the shared file/text in IndexedDB
-  (`rjps-share`/`inbox`, ≤10 MB, image/PDF only) and redirects to `/share` (`app/share/page.tsx`). Owner picks
-  Payment or Company expense; worker goes to Add expense. Forms (`app/owner/payment`, `app/owner/expense`,
-  `app/worker/expense`, `?share=1`) attach the original as proof, run OCR (or parse shared text) and pre-fill;
-  nothing is saved until the user presses Save. Duplicate UTR/image warnings on all three forms; the shared item is
-  deleted once taken. Logged-out shares wait on the device; the `/` gate resumes `/share` after login.
-- Return/reimbursement pages and `SettleForm` removed (no longer in the workflow). Historical records of those
-  kinds still display; the backend RPCs remain.
+### Stale test state on devices
+- `lib/localDb.ts` `resetIfStale()`: device-local business data (offline queue, drafts, share inbox, cached profile) is
+  bound to backend URL + `DATA_EPOCH` (`2026-12-18-clean-production`). On mismatch it is cleared once — test entries can
+  never sync into production. Session, language and speech settings are kept. SW cache bumped to `rjps-v4`.
 
-### Speech update (latest)
-- Text-to-speech removed everywhere (worker home read-aloud, record-detail listen, language-screen listen, profile
-  voice check/Hindi-voice warning, spoken voice-expense prompts/confirmations/results) and its translation keys.
-- Universal field-level speech-to-text added (see section 4). Playwright: **16/16** pass, including a new test for
-  note dictation, spoken amount → 500, no mic on credential fields, and no automatic submission (simulated engine).
-- Translations key check no longer scans the frozen `apps/mobile` (it still references removed keys; it is not built).
+### Production data cleanup (before delivery)
+- `node scripts/prod-cleanup.mjs` → confirms project `wxjetymazrymzzgiduvg`, backs up all tables, the login list (no
+  hashes) and every proof file to `%USERPROFILE%\RJPS-backups\production-<time>` (outside Git), prints an inventory,
+  and after typing `DELETE TEST DATA` deletes the proof files via the Storage API.
+- Then SQL Editor → `supabase/admin/production-reset.sql` (one transaction; keeps the one Owner, the Developer incl.
+  passwords and MFA, 9 system categories, schema/RLS/functions; removes everything else incl. orphan logins).
+  Rehearsed on the local DB inside a rolled-back transaction → owners 1, developers 1, everything else 0, categories 9.
+- Verify: `node scripts/setup-accounts.mjs --check`.
 
-### OCR + mobile login update (latest)
-- Backend tests **60/60** (adds temporary-password lockout, weak password refused, duplicate/invalid mobile, owner and
-  worker refused by dev console, reset revokes refresh tokens + forces new password, mobile change keeps records).
-- Unit tests 53/53 (mobile normalisation, password policy, OCR status priority, ₹ misreads, noisy dates).
-- Playwright **17/17** (login by mobile, worker first-login password change, browser OCR on dark-mode, rotated and
-  failed screenshots, plus all earlier flows). OCR evaluation 36/36 fields on the synthetic set.
-- Local test accounts migrated to fictional numbers: owner `9000000001`, workers `9000000002` (ramesh) and
-  `9000000003` (suresh); passwords unchanged, in `supabase/dev-credentials.local.json`.
+### Verified by automated tests (local stack only)
+- Backend **69/69** (`node scripts/dev/backend-tests.mjs`) incl. 9 push tests against a mock push service: real
+  aes128gcm payload decrypted (no amount/names), VAPID header, de-duplication, forbidden cross-role triggers, owner/worker
+  routing, multi-device, 410 cleanup, logout/deactivation removal, no direct table access.
+- Unit: shared 53/53, translations 3/3. OCR synthetic evaluation 36/36 fields.
+- Playwright **18/18** (Pixel 7, production build): PWA/manifest/SW, Hinglish, dashboard, sites + workers, payments,
+  expenses with proofs + approval, offline queue, voice + ambiguity, OCR (incl. dark/rotated/failed), Excel, language,
+  share target, field dictation, attribution + notification permission flow (permission only on tap, no re-prompt).
+- `next build`, `vite build`, typecheck and lint clean.
 
-### Not tested (needs a real phone)
-- Sharing from PhonePe/Google Pay/Paytm/BHIM/gallery into the **installed** PWA (requires HTTPS or the Chrome
-  insecure-origin flag / `adb reverse`; Android only lists installed PWAs that declare `share_target`).
-- Real speech recognition quality for Hindi, English and mixed Hinglish (only a simulated engine was tested —
-  do not claim reliable Hinglish support until tested on devices), Hindi bill OCR, camera capture, PDF printing.
+### Not tested (needs HTTPS deployment + a real Android phone)
+- Real push delivery through FCM/Chrome with the app closed, notification tap navigation on the phone.
+- Sharing from PhonePe/Google Pay/Paytm/BHIM into the installed PWA; real Hindi/Hinglish speech quality; camera; PDF print.
 
 ## 9a. Production setup (hosted Supabase, clean database) — 5 steps
 
@@ -208,7 +211,8 @@ if set; `DEV_REQUIRE_MFA` defaults to on); `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE
 2. **Database** — SQL Editor → paste `supabase/setup.sql` → Run (all migrations in one transaction: tables, functions,
    RLS, API grants, private `proofs` bucket, 9 categories; no users or data; refuses to run twice).
    Alternative with the CLI: `npx supabase link --project-ref <ref>` + `npx supabase db push --remote`.
-   Functions: `npx supabase functions deploy admin-users --no-verify-jwt` and `… dev-console --no-verify-jwt`.
+   Functions: `npx supabase functions deploy admin-users --no-verify-jwt`, `… dev-console --no-verify-jwt`,
+   `… push --no-verify-jwt`; push keys: `node scripts/push-keys.mjs --hosted`.
 3. **Env files** (gitignored): `apps/web/.env.production.local` → `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`;
    `apps/developer-panel/.env.production.local` → `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. (`next dev` keeps
    using `.env.local` = local stack; `next build/start` and `vite build/preview` use the production files.)
@@ -235,7 +239,7 @@ is pinned to http://127.0.0.1:5173 (`strictPort`, dev and preview) — if 5173 i
 
 Dev-only tooling lives in `scripts/dev/` (`seed-dev`, `backend-tests`, `migrate-mobile-login`, `build-setup-sql`);
 seed, backend tests and Playwright refuse non-local backends. Never reset the local DB (it is the dev backup).
-Later (not yet): Vercel deployment; then set Auth Site URL (and optionally `ALLOWED_ORIGINS`) to the real URLs.
+Vercel deployment: see README.md → "Deploying to Vercel" (not deployed yet).
 
 ## 10. Local startup (Windows)
 
@@ -260,10 +264,10 @@ npm run dev -w apps/developer-panel           # developer panel
 
 ## 11. Known limitations
 
-- Production: hosted project `wxjetymazrymzzgiduvg` (client-owned) has migrations 1–7 + functions; needs migration 08,
-  env files and `scripts/setup-accounts.mjs`. Vercel deployment not done.
+- Production: hosted project `wxjetymazrymzzgiduvg` (client-owned). Vercel deployment not done yet.
 - Supabase free plan has no managed backups (see `docs/HANDOVER.md`). Free plan allows 2 active projects per org.
 - Chrome speech recognition sends audio to Google's service and needs internet (on-device only where the language
   pack is installed); Firefox has no SpeechRecognition (mic shows 'not available', typing still works).
 - Web Share Target, camera, microphone and install require HTTPS (or localhost).
-- Push notifications not implemented (in-app statuses only).
+- Push notifications need HTTPS and an installed PWA / supported browser; iOS needs the PWA added to the home screen
+  (iOS 16.4+). Real-device delivery is verified only after deployment.

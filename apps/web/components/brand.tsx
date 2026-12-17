@@ -9,3 +9,10 @@ export const BrandMark = ({ size = 40, className }: { size?: number; className?:
 export const BrandLogo = ({ width = 200, className }: { width?: number; className?: string }) => (
   <Image src="/brand/logo.png" alt="RJ Power Solutions" width={width} height={Math.round(width * 0.9286)} className={className} priority />
 );
+
+/** Developer attribution — quiet footer line; the RJ Power Solutions logo stays the primary identity. */
+export const Attribution = ({ className = '' }: { className?: string }) => (
+  <p className={`text-center text-[13px] leading-5 tracking-[0.01em] text-faint ${className}`}>
+    Developed &amp; Managed by <span className="font-semibold text-muted">The3rdFloor Co.</span>
+  </p>
+);

@@ -107,3 +107,13 @@ parser fixes, Tesseract.js reads all fields of the synthetic set (36/36 vs 27/36
 | Tesseract.js (current, improved) | `hin` model | WASM, 2–5 s per image on phones | on device | free | **Kept** |
 | PaddleOCR (PP-OCR, open source) | Devanagari model available | needs ONNX/Paddle runtime; ~10–20 MB models; no maintained browser build for our stack | on device or own server | free | Not needed now; revisit if real-phone tests fail |
 | OCR.Space / Optiic / Eden AI (public-apis) | partial | network | sends financial images to third parties | keys / quotas | Rejected without explicit approval |
+
+## 8. Push notifications (2026-12-18)
+
+- **Chosen:** standard Web Push (RFC 8030/8291/8292) with VAPID, sent from the Supabase Edge Function `push` using the
+  open-source `web-push` library (MIT, via `npm:` in Deno; only its encryption/VAPID part — requests go out with `fetch`).
+  Free, no account, no SDK in the browser; Chrome on Android delivers through its own push service.
+- **Not chosen:** Firebase Cloud Messaging SDK (extra project, config and client SDK not needed for a PWA), OneSignal and
+  similar hosted services (third-party data processing, accounts, free-tier limits). The public-apis list has no
+  better-fitting free option; nothing external is required.
+- Privacy: payloads are encrypted end-to-end and contain only generic text plus an in-app path.

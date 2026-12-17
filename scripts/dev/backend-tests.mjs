@@ -444,6 +444,112 @@ await test('deactivated worker loses access immediately and cannot sign in', asy
   ok(r.error, 'banned sign-in must fail');
 });
 
+
+// ------------------------------------------------------------------ web push (mock push service on this PC)
+console.log('\nPush notifications');
+{
+  const http = await import('node:http');
+  const crypto = await import('node:crypto');
+  const received = []; let gone = new Set();
+  const srv = http.createServer((req, res) => { const chunks = []; req.on('data', (c) => chunks.push(c)); req.on('end', () => {
+    const id = req.url.split('/').pop();
+    if (gone.has(id)) { res.writeHead(410).end(); return; }
+    received.push({ id, headers: req.headers, body: Buffer.concat(chunks) }); res.writeHead(201).end(); }); });
+  await new Promise((r) => srv.listen(0, '0.0.0.0', r));
+  const port = srv.address().port;
+  const device = (name) => { // a browser-like subscription whose payloads we can decrypt (RFC 8291)
+    const ecdh = crypto.createECDH('prime256v1'); ecdh.generateKeys();
+    const authSecret = crypto.randomBytes(16);
+    return { name, ecdh, authSecret, sub: { endpoint: `http://host.docker.internal:${port}/push/${name}-${run}`, keys: { p256dh: ecdh.getPublicKey().toString('base64url'), auth: authSecret.toString('base64url') } } };
+  };
+  const hmac = (k, d) => crypto.createHmac('sha256', k).update(d).digest();
+  const decrypt = (dev, body) => {
+    const salt = body.subarray(0, 16), idlen = body[20], asPub = body.subarray(21, 21 + idlen), ct = body.subarray(21 + idlen);
+    const secret = dev.ecdh.computeSecret(asPub);
+    const ikm = hmac(hmac(dev.authSecret, secret), Buffer.concat([Buffer.from('WebPush: info\0'), dev.ecdh.getPublicKey(), asPub, Buffer.from([1])]));
+    const prk = hmac(salt, ikm);
+    const cek = hmac(prk, Buffer.from('Content-Encoding: aes128gcm\0\x01')).subarray(0, 16);
+    const nonce = hmac(prk, Buffer.from('Content-Encoding: nonce\0\x01')).subarray(0, 12);
+    const d = crypto.createDecipheriv('aes-128-gcm', cek, nonce); d.setAuthTag(ct.subarray(ct.length - 16));
+    const plain = Buffer.concat([d.update(ct.subarray(0, ct.length - 16)), d.final()]);
+    return JSON.parse(plain.subarray(0, plain.lastIndexOf(2)).toString('utf8'));
+  };
+  const push = async (c, body) => { const { data, error } = await c.functions.invoke('push', { body }); if (!error) return data; try { return await error.context.json(); } catch { return { error: error.message }; } };
+  const mC = randomMobile(); const C = await provision(mC, [siteX]); const wC = await firstLogin(mC);
+  const workerDev = device('worker'), ownerDev = device('owner'), deadDev = device('dead');
+  const settle = () => new Promise((r) => setTimeout(r, 400));
+
+  await test('push config exposes only the public VAPID key', async () => {
+    const r = await push(client(), { action: 'config' });
+    ok(typeof r.publicKey === 'string' && r.publicKey.length > 80, 'public key missing'); ok(!('privateKey' in r));
+  });
+  await test('subscriptions are stored server-side only (no direct table access)', async () => {
+    eq((await push(wC, { action: 'subscribe', ...workerDev.sub })).ok, true);
+    eq((await push(owner, { action: 'subscribe', ...ownerDev.sub })).ok, true);
+    const direct = await wC.from('push_subscriptions').select('*');
+    ok(direct.error || direct.data.length === 0, 'worker must not read subscriptions');
+    eq((await push(client(), { action: 'subscribe', ...deadDev.sub })).error, 'unauthorized');
+  });
+  let pay;
+  await test('owner payment → encrypted, privacy-friendly push to that worker only', async () => {
+    pay = randomUUID(); received.length = 0;
+    await rpc(owner, 'record_advance', { p: { id: pay, worker_id: C, site_id: siteX, amount_paise: 123400, business_date: today, payment_method: 'cash', attachments: [] } });
+    const r = await push(owner, { action: 'notify', event: 'payment', id: pay }); await settle();
+    eq(r.sent, 1);
+    eq(received.length, 1); eq(received[0].id, `worker-${run}`);
+    eq(received[0].headers['content-encoding'], 'aes128gcm'); ok(/^vapid t=/.test(received[0].headers.authorization), 'VAPID auth header');
+    const msg = decrypt(workerDev, received[0].body);
+    eq(msg.url, `/worker/records/${pay}`); ok(msg.title && msg.body);
+    ok(!/₹|1234|1,234|Worker|Site/.test(JSON.stringify(msg)), 'no amount, names or sites on the lock screen');
+  });
+  await test('retries and offline re-sync never notify twice', async () => {
+    received.length = 0;
+    const r = await push(owner, { action: 'notify', event: 'payment', id: pay }); await settle();
+    eq(r.duplicate, true); eq(received.length, 0);
+  });
+  await test('a user cannot trigger notifications for events they did not cause', async () => {
+    eq((await push(wC, { action: 'notify', event: 'payment', id: pay })).error, 'forbidden');
+    eq((await push(owner, { action: 'notify', event: 'expense_submitted', id: pay })).error, 'forbidden');
+  });
+  let exp;
+  await test('worker expense → owner notified; approval → worker notified', async () => {
+    exp = randomUUID(); received.length = 0;
+    await rpc(wC, 'submit_expense', { p: { id: exp, site_id: siteX, category_id: 'food', amount_paise: 25000, advance_paise: 0, personal_paise: 25000, business_date: today, attachments: [] } });
+    eq((await push(wC, { action: 'notify', event: 'expense_submitted', id: exp })).sent, 1); await settle();
+    eq(received.at(-1).id, `owner-${run}`); eq(decrypt(ownerDev, received.at(-1).body).url, `/owner/records/${exp}`);
+    await rpc(owner, 'review_expense', { p_record: exp, p_approve: true, p_reason: null });
+    eq((await push(owner, { action: 'notify', event: 'expense_approved', id: exp })).sent, 1); await settle();
+    eq(received.at(-1).id, `worker-${run}`);
+    eq((await push(owner, { action: 'notify', event: 'expense_rejected', id: exp })).error, 'forbidden'); // it was approved
+  });
+  await test('site assignment → worker notified', async () => {
+    received.length = 0;
+    const siteZ = randomUUID();
+    await rpc(owner, 'save_site', { p_id: siteZ, p_name: `Site Z ${run}`, p_location: null });
+    await rpc(owner, 'assign_worker', { p_worker: C, p_site: siteZ });
+    eq((await push(owner, { action: 'notify', event: 'assigned', worker_id: C, site_id: siteZ })).sent, 1); await settle();
+    eq(decrypt(workerDev, received.at(-1).body).url, '/worker');
+  });
+  await test('multiple devices per user; expired devices are removed', async () => {
+    eq((await push(wC, { action: 'subscribe', ...deadDev.sub })).ok, true);
+    gone.add(`dead-${run}`); received.length = 0;
+    const p2 = randomUUID();
+    await rpc(owner, 'record_advance', { p: { id: p2, worker_id: C, site_id: siteX, amount_paise: 1000, business_date: today, payment_method: 'cash', attachments: [] } });
+    eq((await push(owner, { action: 'notify', event: 'payment', id: p2 })).sent, 1); await settle();
+    const left = unwrap(await admin.from('push_subscriptions').select('endpoint').eq('user_id', C));
+    eq(left.length, 1); ok(left[0].endpoint.includes('worker-'), 'expired endpoint deleted');
+  });
+  await test('logout unsubscribes; deactivation removes all devices', async () => {
+    eq((await push(owner, { action: 'unsubscribe', endpoint: ownerDev.sub.endpoint })).ok, true);
+    eq(unwrap(await admin.from('push_subscriptions').select('id').eq('endpoint', ownerDev.sub.endpoint)).length, 0);
+    const { error } = await owner.functions.invoke('admin-users', { body: { action: 'set_active', user_id: C, active: false } });
+    ok(!error, 'deactivate');
+    eq(unwrap(await admin.from('push_subscriptions').select('id').eq('user_id', C)).length, 0);
+    await owner.functions.invoke('admin-users', { body: { action: 'set_active', user_id: C, active: true } });
+  });
+  srv.close();
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (process.env.RESULTS_FILE) {
   const fs = await import('node:fs');

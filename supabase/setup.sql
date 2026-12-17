@@ -1370,6 +1370,33 @@ grant execute on function public.submit_expense(jsonb), public.review_expense(uu
   public.summary(date, date, uuid, uuid) to authenticated;
 grant execute on all functions in schema private to authenticated; -- private is not exposed by the API; used by RLS policies
 
+-- ===== 20261218000009_push_notifications.sql =====
+-- Web Push: device subscriptions and a de-duplication log. Both are written only by the `push` Edge Function
+-- (service role); signed-in users have no direct access. RLS is on with no policies.
+create table public.push_subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  endpoint text not null unique check (char_length(endpoint) between 10 and 1000 and endpoint like 'http%'),
+  p256dh text not null check (char_length(p256dh) between 40 and 200),
+  auth text not null check (char_length(auth) between 10 and 100),
+  created_at timestamptz not null default now(),
+  last_success_at timestamptz
+);
+create index push_subscriptions_user on public.push_subscriptions (user_id);
+
+-- one notification per (event, record/assignment): retries and offline re-sync never notify twice
+create table public.push_events (
+  event text not null check (event in ('payment', 'expense_submitted', 'expense_approved', 'expense_rejected', 'assigned')),
+  ref uuid not null,
+  created_at timestamptz not null default now(),
+  primary key (event, ref)
+);
+
+alter table public.push_subscriptions enable row level security;
+alter table public.push_events enable row level security;
+revoke all on public.push_subscriptions, public.push_events from anon, authenticated;
+grant all on public.push_subscriptions, public.push_events to service_role;
+
 -- ===== migration history (so `supabase db push` knows these are applied) =====
 insert into supabase_migrations.schema_migrations (version, name) values
   ('20261216000001', 'schema'),
@@ -1379,7 +1406,8 @@ insert into supabase_migrations.schema_migrations (version, name) values
   ('20261216000005', 'dev'),
   ('20261217000006', 'simplified_recording'),
   ('20261218000007', 'mobile_login'),
-  ('20261218000008', 'api_role_grants')
+  ('20261218000008', 'api_role_grants'),
+  ('20261218000009', 'push_notifications')
 on conflict (version) do nothing;
 
 commit;

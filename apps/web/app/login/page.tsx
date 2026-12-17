@@ -6,7 +6,7 @@ import { Eye, EyeOff, Languages } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { Button, Field, MobileField, Notice } from '@/components/ui';
-import { BrandMark } from '@/components/brand';
+import { BrandMark, Attribution } from '@/components/brand';
 
 export default function LoginPage() {
   const { t, lang } = useI18n();
@@ -53,6 +53,7 @@ export default function LoginPage() {
         <Button type="submit" large loading={busy} disabled={!mobile || !password}>{busy ? t('auth.signingIn') : t('auth.signIn')}</Button>
         <p className="text-sm text-muted">{t('auth.help')}</p>
       </form>
+      <Attribution className="mt-auto pt-10" />
     </main>
   );
 }

@@ -48,3 +48,5 @@ td.actions { display: flex; gap: 6px; }
 .steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
 @media (max-width: 600px) { .shell { padding: 0 12px 32px; } .kv { flex-direction: column; gap: 2px; } .kv span:last-child { text-align: left; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+.credit { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line, #e5e5e5); text-align: center; font-size: 13px; letter-spacing: 0.01em; color: var(--muted, #6b7280); opacity: 0.85; }
+.credit strong { font-weight: 600; color: var(--ink, inherit); opacity: 1; }

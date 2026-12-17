@@ -86,6 +86,7 @@ Deno.serve(async (req) => {
       const { error } = await admin.auth.admin.updateUserById(target.id, { ban_duration: active ? 'none' : BAN_FOREVER });
       if (error) return fail(req, 'update_failed', 500);
       await admin.from('profiles').update({ active }).eq('id', target.id);
+      if (!active) await admin.from('push_subscriptions').delete().eq('user_id', target.id);
       await audit(active ? 'support.activate' : 'support.deactivate', target.id, { reason });
       return json(req, { ok: true });
     }

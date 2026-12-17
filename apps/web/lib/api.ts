@@ -1,4 +1,5 @@
 import { fromDb, type Paise } from '@rjps/shared';
+import { notify } from './push';
 import { sb } from './supabase';
 import { PROOF_BUCKET } from './config';
 import type { LocalProof } from './files';
@@ -183,15 +184,26 @@ export interface ExpensePayload {
   business_date: string; payment_method: Method; note?: string | null; no_bill?: boolean; supersedes?: string | null;
 }
 
-export const submitExpenseRpc = (p: ExpensePayload, attachments: AttachmentPayload[]) => rpc('submit_expense', { p: { ...p, attachments } });
-export const reviewExpense = (recordId: string, approve: boolean, reason?: string) =>
-  rpc('review_expense', { p_record: recordId, p_approve: approve, p_reason: reason ?? null });
+export const submitExpenseRpc = async (p: ExpensePayload, attachments: AttachmentPayload[]) => {
+  const r = await rpc('submit_expense', { p: { ...p, attachments } });
+  notify('expense_submitted', { id: p.id }); // de-duplicated server-side across retries / re-sync
+  return r;
+};
+export const reviewExpense = async (recordId: string, approve: boolean, reason?: string) => {
+  const r = await rpc('review_expense', { p_record: recordId, p_approve: approve, p_reason: reason ?? null });
+  notify(approve ? 'expense_approved' : 'expense_rejected', { id: recordId });
+  return r;
+};
 
 export interface OwnerMoneyPayload {
   id: string; worker_id?: string; site_id: string; category_id?: string; amount_paise: Paise; business_date: string;
   payment_method: Method; reference?: string | null; note?: string | null; no_bill?: boolean; ocr_status?: string | null; confirmed_success?: boolean;
 }
-export const recordAdvance = (p: OwnerMoneyPayload, a: AttachmentPayload[]) => rpc('record_advance', { p: { ...p, attachments: a } });
+export const recordAdvance = async (p: OwnerMoneyPayload, a: AttachmentPayload[]) => {
+  const r = await rpc('record_advance', { p: { ...p, attachments: a } });
+  notify('payment', { id: p.id });
+  return r;
+};
 export const recordOwnerExpense = (p: OwnerMoneyPayload, a: AttachmentPayload[]) => rpc('record_owner_expense', { p: { ...p, attachments: a } });
 export const recordReturn = (p: OwnerMoneyPayload) => rpc('record_return', { p });
 export const recordReimbursement = (p: OwnerMoneyPayload) => rpc('record_reimbursement', { p });
@@ -208,7 +220,10 @@ export async function checkDuplicates(reference: string | null, hashes: string[]
 export const saveSite = async (id: string, name: string, location: string | null) =>
   unwrap(await sb().rpc('save_site', { p_id: id, p_name: name, p_location: location }));
 export const setSiteArchived = async (id: string, archived: boolean) => unwrap(await sb().rpc('set_site_archived', { p_id: id, p_archived: archived }));
-export const assignWorker = async (workerId: string, siteId: string) => unwrap(await sb().rpc('assign_worker', { p_worker: workerId, p_site: siteId }));
+export const assignWorker = async (workerId: string, siteId: string) => {
+  unwrap(await sb().rpc('assign_worker', { p_worker: workerId, p_site: siteId }));
+  notify('assigned', { worker_id: workerId, site_id: siteId });
+};
 export const unassignWorker = async (workerId: string, siteId: string) => unwrap(await sb().rpc('unassign_worker', { p_worker: workerId, p_site: siteId }));
 export const addCategory = async (nameEn: string, nameHi: string | null) => unwrap(await sb().rpc('add_category', { p_name_en: nameEn, p_name_hi: nameHi })) as string;
 export const setMyLanguage = async (lang: 'hi' | 'en') => { await sb().rpc('set_my_language', { p_language: lang }); };

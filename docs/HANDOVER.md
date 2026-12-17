@@ -1,3 +1,6 @@
+> **Historical document.** Written for the earlier React Native / wallet-based phase. The current product (Next.js PWA,
+> simple expense recording, hosted Supabase) is described in `README.md` and `CLAUDE.md`, which take precedence.
+
 # Handover — RJ Power Solutions Expense Manager
 
 ## 1. Quick guide for the owner / मालिक के लिए

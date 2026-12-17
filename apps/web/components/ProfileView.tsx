@@ -1,8 +1,10 @@
 'use client';
+import { Attribution } from '@/components/brand';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { CloudUpload, Download, LogOut, Mic } from 'lucide-react';
+import { Bell, BellOff, CloudUpload, Download, LogOut, Mic } from 'lucide-react';
+import { disablePush, enablePush, pushState, type PushState } from '@/lib/push';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { changeOwnPassword, setMyLanguage } from '@/lib/api';
@@ -65,6 +67,8 @@ export function ProfileView({ tab }: { tab: boolean }) {
         <SectionTitle title={t('language.change')} />
         <Segmented large label={t('language.change')} value={lang} onChange={changeLang} options={[{ value: 'hi', label: 'Hinglish (हिंग्लिश)' }, { value: 'en', label: 'English' }]} />
 
+        <NotificationsSection />
+
         <SectionTitle title={t('profile.sync')} action={unsynced ? <Button variant="ghost" icon={CloudUpload} loading={syncing} disabled={!online} onClick={async () => { const n = await syncNow(); if (n) toast(t('sync.sentCount', { count: n })); }}>{t('sync.retry')}</Button> : undefined} />
         {!items.length ? <Notice tone="success" text={t('profile.allSynced')} /> : (
           <ul className="divide-y divide-line">
@@ -105,6 +109,7 @@ export function ProfileView({ tab }: { tab: boolean }) {
         <div className="flex flex-col gap-3 pt-8">
           <Button variant="danger" icon={LogOut} onClick={() => setConfirm('logout')}>{t('auth.logout')}</Button>
           <p className="text-center text-sm text-faint">{t('profile.appVersion', { version: APP_VERSION })}</p>
+          <Attribution className="pt-4" />
         </div>
       </Page>
       <ConfirmSheet open={!!confirm} onClose={() => setConfirm(null)} danger
@@ -115,6 +120,34 @@ export function ProfileView({ tab }: { tab: boolean }) {
           if (confirm === 'logout') { await signOut(); router.replace('/login'); }
           else if (confirm && uid) await removeQueued(uid, confirm.discard);
         }} />
+    </>
+  );
+}
+
+/** Enable / disable Web Push on this phone. Permission is asked only when the button is pressed. */
+function NotificationsSection() {
+  const { t } = useI18n();
+  const { online } = useSession();
+  const toast = useToast();
+  const [state, setState] = useState<PushState | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { pushState().then(setState).catch(() => setState('unavailable')); }, []);
+  if (state === null || state === 'unavailable') return null; // server not configured: nothing to offer
+  const run = async (fn: () => Promise<PushState>) => {
+    setBusy(true);
+    try { setState(await fn()); } catch (e) { toast(t(errorKey(e)), 'error'); } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <SectionTitle title={t('profile.notifications')} />
+      <div className="flex flex-col gap-2">
+        {state === 'on' ? <Notice tone="success" icon={Bell} text={t('profile.notifyOn')} />
+          : state === 'denied' ? <Notice icon={BellOff} text={t('profile.notifyDenied')} />
+          : state === 'unsupported' ? <Notice icon={BellOff} text={t('profile.notifyUnsupported')} />
+          : <p className="text-sm text-muted">{t('profile.notifyHint')}</p>}
+        {state === 'off' ? <Button variant="secondary" icon={Bell} loading={busy} disabled={!online} onClick={() => run(enablePush)}>{t('profile.notifyEnable')}</Button> : null}
+        {state === 'on' ? <Button variant="ghost" icon={BellOff} loading={busy} onClick={() => run(disablePush)}>{t('profile.notifyDisable')}</Button> : null}
+      </div>
     </>
   );
 }

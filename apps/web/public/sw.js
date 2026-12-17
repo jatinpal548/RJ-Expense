@@ -3,7 +3,7 @@
  * worker expense entry works offline. Never caches cross-origin traffic (Supabase API, auth, storage):
  * financial data always comes from the server, and offline entries live in IndexedDB until sent.
  */
-const VERSION = 'rjps-v3';
+const VERSION = 'rjps-v4';
 const SHELL = ['/', '/login', '/language', '/worker', '/worker/expense', '/worker/voice', '/worker/records', '/owner', '/manifest.webmanifest', '/brand/logo.png', '/brand/mark.png', '/icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {
@@ -78,4 +78,25 @@ self.addEventListener('fetch', (event) => {
       || (await caches.match('/'))
       || Response.error()));
   }
+});
+
+/* ---- Web Push: privacy-friendly text only (no amounts or names); tapping opens the matching screen ---- */
+self.addEventListener('push', (event) => {
+  let msg = {};
+  try { msg = event.data ? event.data.json() : {}; } catch (e) { /* malformed: show a generic notice */ }
+  const url = typeof msg.url === 'string' && msg.url.startsWith('/') ? msg.url : '/';
+  event.waitUntil(self.registration.showNotification(msg.title || 'RJ Expense', {
+    body: msg.body || '', icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', tag: msg.tag, data: { url }, lang: 'en-IN',
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || '/';
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const win = wins.find((w) => new URL(w.url).origin === self.location.origin);
+    if (win) { await win.focus(); if ('navigate' in win) await win.navigate(url).catch(() => {}); return; }
+    await self.clients.openWindow(url); // the auth guard sends signed-out users to login first
+  })());
 });

@@ -59,6 +59,7 @@ function Shell({ children, onSignOut, email }: { children: React.ReactNode; onSi
         {onSignOut ? <div className="who">{email ? <span className="muted">{email}</span> : null}<button className="ghost" onClick={() => supabase.auth.signOut()}>Sign out</button></div> : null}
       </header>
       <main>{children}</main>
+      <footer className="credit">Developed &amp; Managed by <strong>The3rdFloor Co.</strong></footer>
     </div>
   );
 }

@@ -1,3 +1,6 @@
+> **Historical document.** Written for the earlier React Native / wallet-based phase. The current product (Next.js PWA,
+> simple expense recording, hosted Supabase) is described in `README.md` and `CLAUDE.md`, which take precedence.
+
 # Implementation checklist
 
 Status legend: ✅ done and verified · 🟡 done, partially verified (see note) · ⛔ blocked by external setup

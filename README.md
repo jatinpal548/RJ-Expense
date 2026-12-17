@@ -1,149 +1,83 @@
 # RJ Power Solutions — Expense Manager
 
-Android expense manager for an electrical contracting business: the owner records money given to site
-workers and reviews their expenses; workers record expenses by voice (Hindi / English / Hinglish), by
-typing, or from a bill photo. Every rupee is posted to an append-only ledger so the owner can see where it went.
+Mobile-first Progressive Web App for recording site payments and expenses. Owners give money to workers and record
+it; workers record their expenses with bills whenever convenient; the owner reviews them and gets site-, worker-,
+category- and date-wise reports with PDF/Excel export. English and Hinglish, speech-to-text in every input, on-device OCR
+for bills and UPI screenshots, direct sharing from UPI apps, offline entry, push notifications.
 
-| Part | Path | Stack |
-|---|---|---|
-| Android app (owner + worker, one APK) | `apps/mobile` | Expo SDK 58 · React Native 0.88 · Expo Router · TanStack Query · expo-sqlite |
-| On-device OCR native module | `apps/mobile/modules/rjps-text-recognition` | Kotlin · Google ML Kit (Latin + Devanagari, bundled) |
-| Developer console (private) | `apps/developer-panel` | React 19 · Vite 8 |
-| Domain logic (money, voice parser, OCR parser, ledger model) | `packages/shared` | TypeScript · Vitest |
-| Hindi / English dictionaries | `packages/translations` | i18next resources |
-| Backend | `supabase/` | Postgres 17 · RLS · SQL RPCs · Storage · Edge Functions (Deno) |
+Developed & Managed by **The3rdFloor Co.**
 
-Docs: [architecture & security](docs/ARCHITECTURE.md) · [accounting rules](docs/ACCOUNTING.md) ·
-[API decisions](docs/API_DECISIONS.md) · [decision log](docs/DECISIONS.md) · [checklist](docs/CHECKLIST.md) ·
-[test results](docs/TEST_RESULTS.md) · [handover / owner & worker guide](docs/HANDOVER.md)
-
----
-
-## 1. Prerequisites
-
-| Tool | Version used | Notes |
-|---|---|---|
-| Node.js | 24.x (npm 11) | workspaces |
-| JDK | 17 | Android Gradle builds |
-| Android SDK | platform 36, build-tools 36, NDK 27.1.12297006, **CMake 3.31.6** | set `ANDROID_HOME`; `sdkmanager "cmake;3.31.6" "ndk;27.1.12297006"` (CMake 3.22's Ninja fails on long Windows paths) |
-| Docker Desktop | 29.x | only for the local Supabase stack |
-| Supabase CLI | 3.6 via `npx supabase` | no global install needed |
-
-Windows note: if Java cannot download Gradle/Maven artifacts while `curl` can, run builds with
-`GRADLE_OPTS=-Djava.net.preferIPv4Stack=true` (see [DECISIONS.md](docs/DECISIONS.md#build-network)).
-
-## 2. Install
-
-```powershell
-npm install
-```
-
-## 3. Local backend (development)
-
-```powershell
-npx supabase start -x studio,imgproxy,logflare,vector,supavisor,mailpit
-npx supabase functions serve --env-file supabase/functions/.env --no-verify-jwt
-node scripts/dev/seed-dev.mjs
-```
-
-- Ports are `5532x` (API `http://127.0.0.1:55321`) so they don't collide with other local Supabase projects.
-- `supabase/functions/.env` — copy from `supabase/functions/.env.local.example` (`ALLOWED_ORIGINS`, `DEV_REQUIRE_MFA`).
-- `seed-dev.mjs` creates **synthetic** sites, an owner, two workers, a developer identity and sample records,
-  and writes their generated passwords to `supabase/dev-credentials.local.json` (gitignored). It refuses to
-  run against a non-local URL.
-- Reset local data: `npx supabase db reset` (local only).
-
-## 4. Android app
-
-```powershell
-cd apps/mobile
-copy .env.example .env    # then set EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_ANON_KEY
-```
-
-| Target | `EXPO_PUBLIC_SUPABASE_URL` |
+| Part | Path |
 |---|---|
-| Android emulator → local stack | `http://10.0.2.2:55321` |
-| Phone on same Wi-Fi → local stack | `http://<PC LAN IP>:55321` |
-| Production | `https://<project-ref>.supabase.co` |
+| PWA (Next.js 16, React 19, Tailwind 4) | `apps/web` |
+| Developer console (React + Vite, MFA) | `apps/developer-panel` |
+| Shared logic (money, dates, voice + OCR parsers) | `packages/shared` |
+| Translations (English, Hinglish) | `packages/translations` |
+| Database, RLS, RPCs, Edge Functions | `supabase/` |
+| Frozen earlier native app (not built) | `apps/mobile` |
 
-The anon (publishable) key is meant to ship in the app; RLS and RPC checks enforce access. Never put the
-service-role key in the app or the console.
+Full specification, architecture and handover: [`CLAUDE.md`](CLAUDE.md).
 
-**Development build** (custom dev client; Expo Go cannot load the OCR/speech native modules):
+## Roles
 
-```powershell
-npx expo run:android
-```
+- **Owner** — mobile number + password. Sites, workers (temporary password shared once, forced change at first login),
+  site assignment, payments (manual or UPI screenshot OCR), company expenses, expense review, records, reports.
+- **Worker** — mobile number + password. Expenses (single, multiple, voice, OCR, "Save & add another"), proofs, own
+  payment and expense history.
+- **Developer** — separate console identity with authenticator-app MFA; technical maintenance only, no business data.
 
-**Release APK (local Gradle):**
+It is an expense register, not a wallet: no balances, advances, limits or funding splits. Payments and expenses are
+kept separate; "payments − expenses" is shown only as a reconciliation figure.
 
-```powershell
-cd apps/mobile
-npx expo prebuild --platform android --clean
-cd android
-.\gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64
-# → android/app/build/outputs/apk/release/app-release.apk
-```
+## Configuration
 
-**Release AAB for Play:** `.\gradlew bundleRelease` after configuring a real upload keystore (see §8).
-**EAS alternative:** `npx eas-cli build -p android --profile preview` (needs an Expo account).
+| Where | Variable | Notes |
+|---|---|---|
+| `apps/web/.env.production.local` / Vercel | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | public (publishable key) |
+| `apps/developer-panel/.env.production.local` / Vercel | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | public (publishable key) |
+| Supabase → Edge Functions → Secrets | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | set by `node scripts/push-keys.mjs --hosted` |
+| Supabase → Edge Functions → Secrets (optional) | `ALLOWED_ORIGINS`, `DEV_REQUIRE_MFA` | CORS restriction for deployed URLs; MFA is on by default |
 
-## 5. Developer console
+The secret/service-role key is never stored in the apps or the repository; it is typed (hidden) into
+`scripts/setup-accounts.mjs` / `scripts/prod-cleanup.mjs` only when needed. `.env.example` files list the names.
 
-```powershell
-cd apps/developer-panel
-copy .env.example .env    # VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY
-npm run dev               # http://127.0.0.1:5173
-npm run build             # static files in dist/ (strict CSP, no source maps)
-```
+## New Supabase project (summary — details in CLAUDE.md §9a)
 
-Sign in with an allowlisted developer identity; the first sign-in enrols an authenticator app (TOTP). The
-`dev-console` function refuses requests without `aal2` unless `DEV_REQUIRE_MFA=false`.
+1. Free project (Mumbai). Auth: sign-ups **off**, Email provider on, min password 8 with letters + digits, TOTP MFA on.
+2. SQL Editor → run `supabase/setup.sql` (schema, RLS, grants, private `proofs` bucket, 9 categories — no data).
+   Deploy functions: `npx supabase functions deploy admin-users --no-verify-jwt` (same for `dev-console`, `push`);
+   push keys: `node scripts/push-keys.mjs --hosted`.
+3. Create the env files above.
+4. `node scripts/setup-accounts.mjs` — creates the Owner and the Developer, prints temporary passwords once, checks the database.
+5. `npm run build -w apps/web && npm run start -w apps/web` → http://localhost:3000 ·
+   `npm run build -w apps/developer-panel && npm run preview -w apps/developer-panel` → http://127.0.0.1:5173
 
-## 6. Provision real accounts (hosted project)
+## Deploying to Vercel (two projects from the same repository)
 
-```powershell
-$env:SUPABASE_URL="https://<ref>.supabase.co"; $env:SUPABASE_SERVICE_ROLE_KEY="<service role key>"
-node scripts/setup-accounts.mjs   # production: see CLAUDE.md section 9a
-```
+Repository `jatinpal548/RJ-Expense`, branch `main`. Both projects: Node.js 20 or 22, "Include files outside the root
+directory" **enabled** (npm workspaces: `packages/shared`, `packages/translations`).
 
-Both print a one-time temporary password. Workers are created **only by the owner inside the app**
-(Workers → Add worker), through the `admin-users` Edge Function.
+| Setting | PWA | Developer console |
+|---|---|---|
+| Framework preset | Next.js | Vite |
+| Root directory | `apps/web` | `apps/developer-panel` |
+| Install command | `cd ../.. && npm ci` | `cd ../.. && npm ci` |
+| Build command | `npm run build` (copies the OCR engine to `public/vendor` first) | `npm run build` |
+| Output directory | default (`.next`) | `dist` |
+| Environment variables | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` |
 
-Login identity: usernames map to `<username>@users.rjps.invalid` (reserved TLD, no mailbox). Workers never
-need an email address or OTP; the owner resets forgotten passwords in the app.
+No server-side secrets go into Vercel. After the first deployment:
+- Supabase → Authentication → URL Configuration → **Site URL** = the PWA URL (e.g. `https://rj-expense.vercel.app`).
+- Optional: `npx supabase secrets set "ALLOWED_ORIGINS=https://<pwa-domain>,https://<console-domain>"` to restrict
+  browser origins (calls are authorised by the user's token either way; localhost stays allowed for maintenance).
+- Optional: `VAPID_SUBJECT` = a real contact, e.g. `mailto:support@<your-domain>`.
+- The CSP is generated from the Supabase URL at build time (`apps/web/next.config.ts`, `apps/developer-panel/vite.config.ts`).
+- HTTPS (provided by Vercel) is required for installing the PWA, microphone, camera, Android share target and push.
+  The share target and closed-app notifications work from the **installed** app (Chrome → Install app).
+- `public/sw.js` is served from the site root with no caching of API data; bump `VERSION` when changing it.
 
-## 7. Deploy the backend (hosted Supabase)
+## Development
 
-```powershell
-npx supabase login
-npx supabase link --project-ref <ref>
-npx supabase db push                       # applies supabase/migrations
-npx supabase functions deploy admin-users
-npx supabase functions deploy dev-console
-npx supabase secrets set ALLOWED_ORIGINS=https://<console host> DEV_REQUIRE_MFA=true
-```
-
-Then in the dashboard: **Auth → disable sign-ups**, enable **TOTP MFA**, minimum password length 8; confirm the
-`proofs` bucket is private (created by the migration). Deployed functions verify JWTs at the gateway by default
-and again inside the function.
-
-## 8. Release signing
-
-The APK in `artifacts/` is a **preview build signed with the Android debug key** — installable for testing,
-not for Play. For a signed release:
-
-1. `keytool -genkeypair -v -keystore rjps-upload.jks -alias rjps -keyalg RSA -keysize 2048 -validity 10000`
-   (keep it out of git; back it up — losing it blocks updates).
-2. Add a `release` signing config (or use EAS managed credentials), bump `android.versionCode` in `app.json`.
-3. `.\gradlew bundleRelease` → upload the AAB to Play Console (verify ownership of `com.rjpowersolutions.expensemanager`).
-
-## 9. Tests
-
-```powershell
-npm test                          # shared logic + translations (Vitest)
-npm run typecheck                 # all workspaces
-npm run test:backend              # integration tests against the running local stack
-```
-
-See [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md) for the latest recorded results.
+Local stack (Docker): see CLAUDE.md §10. Tests (local stack only — they refuse hosted URLs):
+`npm test` (unit), `npm run test:backend`, `npm run test:e2e`, `npx tsx apps/web/scripts/ocr-eval.ts` (OCR set).
+Dev-only scripts are in `scripts/dev/`.

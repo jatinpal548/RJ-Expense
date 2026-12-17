@@ -19,3 +19,15 @@ artifacts/*.aab
 supabase/functions/.env
 supabase/dev-credentials.local.json
 apps/developer-panel/.env
+
+# build and test output
+.next/
+test-results/
+playwright-report/
+*.tsbuildinfo
+.vercel/
+# never commit backups, dumps or local admin output
+RJPS-backups/
+*.dump
+*.backup
+supabase/admin/*.local.*

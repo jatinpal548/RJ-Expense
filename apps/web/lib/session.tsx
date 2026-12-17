@@ -1,12 +1,13 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { detachDevice, resumePush } from './push';
 import type { Session } from '@supabase/supabase-js';
 import { authEmailForMobile, normalizeIndianMobile } from '@rjps/shared';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { sb } from './supabase';
-import { isConfigured, APP_VERSION } from './config';
+import { isConfigured, APP_VERSION, SUPABASE_URL } from './config';
 import { fetchProfile, reportDiagnostic, setMyLanguage, type Profile } from './api';
-import { purgeUser, localDb } from './localDb';
+import { purgeUser, localDb, resetIfStale } from './localDb';
 import { flushQueue, recoverInterrupted } from './queue';
 import { clearCache, invalidateFinance } from './query';
 import { currentLang } from './i18n';
@@ -82,10 +83,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     if (!isConfigured) { setReady(true); return; }
     // never wait forever: show the login/home after at most 4 s even if the network hangs
     const guard = setTimeout(() => { if (alive) setReady(true); }, 4000);
-    sb().auth.getSession().then(async ({ data }) => {
+    resetIfStale(SUPABASE_URL).then(() => sb().auth.getSession()).then(async ({ data }) => {
       if (!alive) return;
       setSession(data.session);
       await loadProfile(data.session);
+      if (data.session) void resumePush();
       if (alive) { clearTimeout(guard); setReady(true); }
     });
     const { data: sub } = sb().auth.onAuthStateChange((event, s) => {
@@ -152,11 +154,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem(PROFILE_KEY, JSON.stringify(p));
     if (p.language !== currentLang()) setMyLanguage(currentLang()).catch(() => undefined);
     void reportDiagnostic('app.sign_in', null, APP_VERSION);
+    void resumePush();
     return null;
   }, []);
 
   const signOut = useCallback(async () => {
     userSignOut.current = true;
+    await detachDevice(); // this phone stops receiving this user's notifications
     if (uid) await purgeUser(uid);
     localStorage.removeItem(PROFILE_KEY);
     clearCache();

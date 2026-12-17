@@ -1,3 +1,6 @@
+> **Historical document.** Written for the earlier React Native / wallet-based phase. The current product (Next.js PWA,
+> simple expense recording, hosted Supabase) is described in `README.md` and `CLAUDE.md`, which take precedence.
+
 # Decision log
 
 | # | Decision | Why | Alternatives considered |
