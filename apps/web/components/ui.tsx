@@ -2,6 +2,7 @@
 import { clsx } from 'clsx';
 import { forwardRef, useId } from 'react';
 import { rich, roman } from '@/lib/rich';
+import { DictationHint, MicButton, useFieldDictation } from './dictation';
 import { Check, AlertTriangle, CircleCheck, OctagonAlert, Info, Loader2, type LucideIcon } from 'lucide-react';
 
 /* ------------------------------------------------------------------ Button */
@@ -63,14 +64,22 @@ export const Label = ({ children, hint, htmlFor }: { children: React.ReactNode; 
 
 export const inputCls = 'min-h-12 w-full rounded-xl border border-line-strong bg-surface px-3.5 text-base text-ink placeholder:text-faint focus:border-accent focus:outline-none';
 
-export const Field = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string | null; hint?: string; optional?: string }>(
-  function Field({ label, error, hint, optional, id, className, ...rest }, ref) {
+export const Field = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string | null; hint?: string; optional?: string; noMic?: boolean }>(
+  function Field({ label, error, hint, optional, id, className, noMic, ...rest }, ref) {
     const auto = useId();
     const fid = id ?? auto;
+    // speech-to-text on ordinary text fields; never on passwords or credential fields (noMic)
+    const mic = !noMic && rest.type !== 'password' && !rest.readOnly && !rest.disabled;
+    const setValue = (v: string) => rest.onChange?.({ target: { value: v }, currentTarget: { value: v } } as unknown as React.ChangeEvent<HTMLInputElement>);
+    const dict = useFieldDictation(String(rest.value ?? ''), setValue);
     return (
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={fid} hint={optional}>{label}</Label>
-        <input ref={ref} id={fid} aria-invalid={!!error || undefined} className={clsx(inputCls, error && 'border-danger', className)} {...rest} />
+        <div className="relative">
+          <input ref={ref} id={fid} aria-invalid={!!error || undefined} className={clsx(inputCls, error && 'border-danger', mic && 'pr-12', className)} {...rest} />
+          {mic ? <MicButton listening={dict.listening} onClick={dict.toggle} className="absolute top-0.5 right-0.5" /> : null}
+        </div>
+        {mic ? <DictationHint listening={dict.listening} error={dict.error} /> : null}
         {error ? <p role="alert" className="text-sm text-danger">{error}</p> : hint ? <p className="text-sm text-muted">{hint}</p> : null}
       </div>
     );
@@ -79,16 +88,24 @@ export const Field = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTML
 
 export function TextArea({ label, optional, ...rest }: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; optional?: string }) {
   const fid = useId();
+  const setValue = (v: string) => rest.onChange?.({ target: { value: v }, currentTarget: { value: v } } as unknown as React.ChangeEvent<HTMLTextAreaElement>);
+  const dict = useFieldDictation(String(rest.value ?? ''), setValue);
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={fid} hint={optional}>{label}</Label>
-      <textarea id={fid} className={clsx(inputCls, 'min-h-20 py-2.5')} {...rest} />
+      <div className="relative">
+        <textarea id={fid} className={clsx(inputCls, 'min-h-20 py-2.5 pr-12')} {...rest} />
+        <MicButton listening={dict.listening} onClick={dict.toggle} className="absolute top-0.5 right-0.5" />
+      </div>
+      <DictationHint listening={dict.listening} error={dict.error} />
     </div>
   );
 }
 
 export function AmountField({ label, value, onChange, error, autoFocus }: { label: string; value: string; onChange: (v: string) => void; error?: string | null; autoFocus?: boolean }) {
   const aid = useId();
+  // spoken amounts: "Five hundred rupees", "ढाई सौ", "do hazaar" → number (never guessed when unclear)
+  const dict = useFieldDictation(value, onChange, 'amount');
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={aid}>{label}</Label>
@@ -99,7 +116,9 @@ export function AmountField({ label, value, onChange, error, autoFocus }: { labe
           value={value} onChange={(e) => onChange(e.target.value.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1'))}
           className="num w-full min-w-0 bg-transparent py-2 text-[34px] font-bold text-ink placeholder:text-line-strong focus:outline-none"
         />
+        <MicButton listening={dict.listening} onClick={dict.toggle} />
       </div>
+      <DictationHint listening={dict.listening} error={dict.error} />
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
     </div>
   );

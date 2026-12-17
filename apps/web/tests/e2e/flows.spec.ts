@@ -213,7 +213,7 @@ test('reports: Excel export downloads a valid workbook', async () => {
 
 test('language switch: worker changes to Hindi in profile', async () => {
   await go(worker, '/worker/profile');
-  await worker.getByRole('radio', { name: /Hinglish/ }).click();
+  await worker.getByRole('radio', { name: 'Hinglish (हिंग्लिश)' }).click();
   await expect(worker.getByRole('link', { name: 'Hisaab' })).toBeVisible();
   await workerCtx.close();
 });
@@ -243,4 +243,28 @@ test('share target: a UPI screenshot shared from Android opens the payment form 
   // nothing is saved without confirmation; the shared item is consumed (no double use)
   await go(owner, '/share');
   await expect(owner.getByText('Nothing was shared, or it was already used.')).toBeVisible();
+});
+
+test('field speech-to-text: note dictation, spoken amount, no mic on passwords (simulated speech engine)', async ({ browser }) => {
+  const fake = `
+    class FakeRec { start(){ setTimeout(()=>{ this.onstart&&this.onstart();
+        this.onresult&&this.onresult({resultIndex:0,results:[{0:{transcript:window.__fakeTranscript||''},isFinal:true}]});
+        this.onend&&this.onend(); },200);} stop(){} abort(){ this.onend&&this.onend(); } }
+    window.webkitSpeechRecognition = FakeRec; window.SpeechRecognition = FakeRec;`;
+  const ctx = await newSession(browser, 'en', fake);
+  const page = await ctx.newPage();
+  await go(page, '/login');
+  await expect(page.getByRole('button', { name: 'Tap the mic and speak' })).toHaveCount(0); // credentials: no mic
+  await login(page, workerUser, workerPassword);
+  await go(page, '/worker/expense');
+  const noteBox = page.locator('div.relative', { has: page.getByLabel('Note') });
+  await page.evaluate(() => { (window as unknown as { __fakeTranscript: string }).__fakeTranscript = 'Indore site ke liye electrical cable kharidi'; });
+  await noteBox.getByRole('button', { name: 'Tap the mic and speak' }).click();
+  await expect(page.getByLabel('Note')).toHaveValue('Indore site ke liye electrical cable kharidi');
+  await page.evaluate(() => { (window as unknown as { __fakeTranscript: string }).__fakeTranscript = 'Five hundred rupees for petrol'; });
+  const amountBox = page.locator('div', { has: page.getByLabel('Amount') }).filter({ has: page.getByRole('button', { name: 'Tap the mic and speak' }) }).last();
+  await amountBox.getByRole('button', { name: 'Tap the mic and speak' }).click();
+  await expect(page.getByLabel('Amount')).toHaveValue('500');
+  await expect(page).toHaveURL(/\/worker\/expense/); // nothing submitted automatically
+  await ctx.close();
 });

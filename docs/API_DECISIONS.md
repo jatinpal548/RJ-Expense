@@ -79,3 +79,18 @@ No attachment URLs are embedded.
 
 Supabase (Auth, Postgres, Storage, Edge Functions) as specified. Free tier is enough to start; paid plan
 recommended for daily backups (see HANDOVER.md). No payment, banking or messaging APIs are used.
+
+## 6. PWA speech-to-text (Dec 2026 update) — text-to-speech removed
+
+Re-evaluated for field-level dictation in the Next.js PWA.
+
+| Option | Free | Hindi / Hinglish | Privacy | Latency on phones | Verdict |
+|---|---|---|---|---|---|
+| Browser Web Speech API (Chrome Android → Google speech service) | yes, no key | `hi-IN` handles Hindi and Hinglish with English words; `en-IN` for English | audio processed by Google; nothing stored by the app | streaming, ~real time | **Selected** |
+| Whisper in the browser (whisper.cpp WASM / transformers.js, open source) | yes | multilingual, but tiny/base models are weak for Hindi; small model ≈ 250 MB+ download | fully on device | several seconds per clip on mid-range phones; heavy memory | Rejected for now (download size, speed on site phones) |
+| Self-hosted Whisper server | software free, hosting not | good with small/medium models | stays on own server | needs a GPU/CPU server | Rejected (paid hosting, ops burden) |
+| Cloud STT from public-apis (Audexum, Speak AI, Eden AI, Suprsonic) | trials / paid keys | varies | third-party processing, keys | network | Rejected (paid, keys, privacy) |
+
+Implementation: `apps/web/lib/voice.ts` (single shared engine, one session at a time, language setting
+`hi-IN`/`en-IN` independent of the UI language), `apps/web/components/dictation.tsx`. Manual typing is always
+available. Not yet measured on real devices for mixed Hinglish accuracy. Text-to-speech is out of scope.

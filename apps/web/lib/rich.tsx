@@ -22,6 +22,3 @@ export const roman = (text: string) => text.replace(PAIR, '').trim();
 
 /** Devanagari part of "Roman (देवनागरी)", if present. */
 export const devanagari = (text: string) => [...text.matchAll(PAIR)].map((m) => m[1]).join(' ') || null;
-
-/** Speech text: every "Roman (देवनागरी)" pair becomes just the Devanagari, so it is spoken once. */
-export const speakable = (text: string) => text.replace(/([^()।.,:?!]*?)\s*\(([^()]*[ऀ-ॿ][^()]*)\)/g, ' $2').replace(/\s+/g, ' ').trim();

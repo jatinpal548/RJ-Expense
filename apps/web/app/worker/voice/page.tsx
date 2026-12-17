@@ -2,13 +2,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { clsx } from 'clsx';
-import { Check, Keyboard, MapPin, Mic, Pencil, Square, Volume2 } from 'lucide-react';
+import { Check, Keyboard, MapPin, Mic, Pencil, Square } from 'lucide-react';
 import { addDays, parseExpenseSpeech, parseRupeesToPaise, paiseToInput, spokenAmount, todayIST, type VoiceIssue } from '@rjps/shared';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { useCategoryOptions, useWorkerSites } from '@/lib/hooks';
 import { speechRecognitionCtor, useVoiceInput } from '@/lib/voice';
-import { speak, stopSpeaking } from '@/lib/tts';
 import { submitWorkerExpense } from '@/lib/queue';
 import { invalidateFinance } from '@/lib/query';
 import { inr } from '@/lib/format';
@@ -48,23 +47,22 @@ export default function VoicePage() {
     setItems(r.drafts.map((d) => ({ id: uuid(), amount: d.amountPaise ? paiseToInput(d.amountPaise) : '', categoryId: d.categoryId, issues: d.issues })));
     if (r.dayOffset !== null) setDate(addDays(todayIST(), r.dayOffset));
     setEditing(r.status !== 'ok');
-    if (r.status === 'no_amount' || r.status === 'empty') void speak(t('voice.notUnderstood'), lang);
   };
-  const voice = useVoiceInput(lang, onFinal);
+  const voice = useVoiceInput(onFinal);
   const mounted = useRef(true);
   const autoStart = useRef(true);
   const started = useRef(false);
   const siteId = ws.sites.some((s) => s.id === picked) ? picked : ws.sites.length === 1 ? ws.sites[0]!.id : null;
 
-  const listen = () => { autoStart.current = false; stopSpeaking(); setError(null); voice.start(); };
-  // spoken prompt first, then the mic opens once (never both together, so the prompt is not transcribed)
+  const listen = () => { autoStart.current = false; setError(null); voice.start(); };
   useEffect(() => {
     mounted.current = true;
     if (!started.current) {
       started.current = true;
-      if (speechRecognitionCtor()) void speak(t('voice.promptSpoken'), lang, () => { if (mounted.current && autoStart.current) { autoStart.current = false; voice.start(); } });
+      // open the microphone right away (the user tapped the big mic to get here)
+      if (speechRecognitionCtor() && autoStart.current) { autoStart.current = false; voice.start(); }
     }
-    return () => { mounted.current = false; autoStart.current = false; stopSpeaking(); };
+    return () => { mounted.current = false; autoStart.current = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const catLabel = (id: string | null) => cats.find((c) => c.id === id)?.label ?? '';
@@ -72,16 +70,11 @@ export default function VoicePage() {
   const parsed = items.map((i) => ({ ...i, paise: parseRupeesToPaise(i.amount) }));
   const total = parsed.reduce((a, i) => a + (i.paise ?? 0), 0);
   const complete = parsed.length > 0 && parsed.every((i) => i.paise && i.categoryId) && !!siteId;
-  const confirmText = !complete ? '' : parsed.length === 1
-    ? t('voice.confirmSpeech', { category: catLabel(parsed[0]!.categoryId), amount: spokenAmount(parsed[0]!.paise!, lang), site: siteName })
-    : `${parsed.map((i) => `${catLabel(i.categoryId)} ${spokenAmount(i.paise!, lang)}`).join(', ')}. ${t('voice.totalOf', { amount: spokenAmount(total, lang), count: parsed.length })}, ${siteName}. ${t('voice.isCorrect')}`;
-  useEffect(() => { if (confirmText && !editing && !saving) void speak(confirmText, lang); }, [confirmText, editing]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const update = (id: string, patch: Partial<Item>) => setItems((xs) => xs.map((x) => (x.id === id ? { ...x, ...patch, issues: [] } : x)));
 
   const submit = async () => {
     if (!uid || !complete) return;
-    setSaving(true); setError(null); stopSpeaking();
+    setSaving(true); setError(null);
     let queued = 0;
     for (const i of parsed) {
       const r = await submitWorkerExpense(uid, {
@@ -90,13 +83,12 @@ export default function VoicePage() {
       }, []);
       if (r.state === 'queued') queued++;
       if (r.state === 'rejected') {
-        setError(t(r.error)); void speak(t('voice.errorSpeech'), lang); setSaving(false);
+        setError(t(r.error)); setSaving(false);
         setItems((xs) => xs.slice(xs.findIndex((x) => x.id === i.id)));
         return;
       }
     }
     invalidateFinance();
-    void speak(queued ? t('voice.queuedSpeech') : t('voice.savedSpeech'), lang);
     toast(queued ? t('expense.queued') : t('expense.submitted'), queued ? 'info' : 'success');
     router.replace('/worker');
   };
@@ -170,7 +162,6 @@ export default function VoicePage() {
           })}
           {parsed.length > 1 ? <p className="num text-right text-lg font-semibold">{t('common.total')}: {inr(total)}</p> : null}
           {error ? <Notice tone="danger" text={error} /> : null}
-          <Button variant="ghost" icon={Volume2} disabled={!confirmText} onClick={() => void speak(confirmText, lang)}>{t('common.listen')}</Button>
         </div>
       </Page>
     </>

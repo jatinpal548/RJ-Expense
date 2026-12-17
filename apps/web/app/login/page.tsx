@@ -42,7 +42,7 @@ export default function LoginPage() {
       <form onSubmit={submit} className="flex flex-col gap-4 pt-8">
         <h1 className="text-3xl font-bold">{t('auth.title')}</h1>
         {notice ? <Notice text={t(notice)} /> : null}
-        <Field label={t('auth.username')} name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" value={username} onChange={(e) => setUsername(e.target.value)} />
+        <Field noMic label={t('auth.username')} name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" value={username} onChange={(e) => setUsername(e.target.value)} />
         <div className="relative">
           <Field label={t('auth.password')} name="password" type={show ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="pr-12" />
           <button type="button" onClick={() => setShow(!show)} aria-label={show ? t('auth.hidePassword') : t('auth.showPassword')} className="absolute right-1 bottom-0 flex size-12 items-center justify-center text-muted">

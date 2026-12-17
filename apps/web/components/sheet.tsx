@@ -4,6 +4,7 @@ import { clsx } from 'clsx';
 import { Check, type LucideIcon } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import { Button, inputCls } from './ui';
+import { DictationHint, MicButton, useFieldDictation } from './dictation';
 import { rich } from '@/lib/rich';
 
 /** Bottom sheet built on <dialog>: focus trap, Esc/back to close, backdrop tap to close. */
@@ -34,11 +35,18 @@ export interface PickOption { value: string; label: string; sub?: string; icon?:
 export function PickerSheet({ open, title, options, value, onPick, onClose }: { open: boolean; title: string; options: PickOption[]; value?: string | null; onPick: (v: string) => void; onClose: () => void }) {
   const { t } = useI18n();
   const [q, setQ] = useState('');
+  const qd = useFieldDictation(q, setQ);
   const close = () => { setQ(''); onClose(); };
   const list = q ? options.filter((o) => `${o.label} ${o.sub ?? ''}`.toLowerCase().includes(q.toLowerCase())) : options;
   return (
     <Sheet open={open} onClose={close} title={title}>
-      {options.length > 8 ? <div className="px-5 pb-2"><input aria-label={t('common.search')} placeholder={t('common.search')} value={q} onChange={(e) => setQ(e.target.value)} className={inputCls} /></div> : null}
+      {options.length > 8 ? (
+        <div className="px-5 pb-2">
+          <div className="relative"><input aria-label={t('common.search')} placeholder={t('common.search')} value={q} onChange={(e) => setQ(e.target.value)} className={clsx(inputCls, 'pr-12')} />
+            <MicButton listening={qd.listening} onClick={qd.toggle} className="absolute top-0.5 right-0.5" /></div>
+          <DictationHint listening={qd.listening} error={qd.error} />
+        </div>
+      ) : null}
       <ul role="listbox" aria-label={title}>
         {list.map((o) => {
           const on = o.value === value;
@@ -66,13 +74,18 @@ export function PromptSheet({ open, title, label, hint, confirmLabel, danger = t
 }) {
   const { t } = useI18n();
   const [text, setText] = useState('');
+  const td = useFieldDictation(text, setText);
   const close = () => { setText(''); onClose(); };
   return (
     <Sheet open={open} onClose={close} title={title}>
       <div className="flex flex-col gap-3 px-5 pb-2">
         {message ? <p className="text-ink-2">{message}</p> : null}
         <label className="text-sm font-medium text-ink-2" htmlFor="prompt-text">{label}</label>
-        <textarea id="prompt-text" autoFocus maxLength={300} value={text} onChange={(e) => setText(e.target.value)} className={clsx(inputCls, 'min-h-24 py-2.5')} />
+        <div className="relative">
+          <textarea id="prompt-text" autoFocus maxLength={300} value={text} onChange={(e) => setText(e.target.value)} className={clsx(inputCls, 'min-h-24 py-2.5 pr-12')} />
+          <MicButton listening={td.listening} onClick={td.toggle} className="absolute top-0.5 right-0.5" />
+        </div>
+        <DictationHint listening={td.listening} error={td.error} />
         {hint ? <p className="text-sm text-muted">{hint}</p> : null}
         <div className="flex gap-2">
           <Button variant="secondary" className="flex-1" onClick={close}>{t('common.cancel')}</Button>

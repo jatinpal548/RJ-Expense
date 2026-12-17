@@ -19,7 +19,7 @@ PWA technical choices (keep): supabase-js in the browser (RLS enforces access, a
 query cache (`lib/query.ts`), Dexie/IndexedDB offline queue + drafts (`lib/localDb.ts`, `lib/queue.ts`),
 hand-written service worker (`public/sw.js`, never caches API data), `app/manifest.ts`, Tesseract.js OCR with
 self-hosted `eng`+`hin` models copied to `public/vendor/tesseract` by `scripts/copy-assets.mjs`, Web Speech API
-for speech-to-text and speech synthesis, XLSX via fflate, PDF via printable report page (`/owner/report`),
+for speech-to-text only (no speech synthesis), XLSX via fflate, PDF via printable report page (`/owner/report`),
 strict CSP and Permissions-Policy in `next.config.ts`.
 
 ## 2. Business requirements
@@ -54,11 +54,23 @@ strict CSP and Permissions-Policy in `next.config.ts`.
 - Hinglish = Roman everyday wording, then the **same words transliterated** in bracketed Devanagari where useful,
   e.g. `Bolkar Kharcha Add Karein (बोलकर खर्चा ऐड करें)`. No formal Hindi. Common English words (Login, Save,
   UPI, Cash, PDF, Excel…) stay in English without brackets.
-- `apps/web/lib/rich.tsx`: `rich()` renders the bracket smaller/muted, `roman()` for tight spaces (tabs, pills,
-  chips), `speakable()` so text-to-speech speaks each message once (Devanagari part only). Spoken-only keys
-  (`voice.*Speech`, `voice.promptSpoken`, `voice.totalOf`, `profile.instructions`) are written in Devanagari.
-- Speech-to-text: Web Speech API, `hi-IN`/`en-IN`; Hindi, English and Hinglish; deterministic parser extracts
-  amount + category, flags ambiguity ("दो सौ या तीन सौ") and never guesses. Chrome's recognizer needs internet.
+- `apps/web/lib/rich.tsx`: `rich()` renders the bracket smaller/muted, `roman()` for tight spaces (tabs, pills, chips).
+- **Speech-to-Text is REQUIRED; Text-to-Speech is EXPLICITLY EXCLUDED.** No read-aloud, spoken prompts,
+  spoken confirmations or audio playback anywhere (`lib/tts.ts` was removed — do not re-add it).
+- Speech-to-text engine: browser Web Speech API (`SpeechRecognition`/`webkitSpeechRecognition`), shared engine in
+  `apps/web/lib/voice.ts` with a global single-session lock (starting a mic aborts any other; sessions stop on unmount).
+  Recognition language is a separate user setting (Profile → "Speech language", `localStorage` `rjps-stt-lang`):
+  `hi-IN` = Hindi/Hinglish (default; also accepts common English words) or `en-IN` = English. Not tied to the
+  display language. Chrome on Android uses Google's speech service (internet needed unless an offline pack exists).
+- Field dictation: `apps/web/components/dictation.tsx` (`useFieldDictation`, `MicButton`, `DictationHint`) is built into
+  `Field`, `TextArea` and `AmountField` (`components/ui.tsx`), the records search, picker-sheet search and the
+  reject/reverse/custom-category prompt. Text fields show the live transcript and append to existing text; amount
+  fields convert speech with the shared parser ("Five hundred rupees" → 500, "ढाई सौ" → 250, unclear → not filled).
+  Excluded: passwords (`type=password`) and credential fields marked `noMic` (login username, worker username,
+  temporary password, phone). Users can always edit the text. Nothing is ever submitted automatically.
+- Dedicated voice expense (`app/worker/voice`): opens the mic immediately, parses amount + category (+ multiple
+  expenses), shows a **visual** confirmation (Sahi Hai / Badlein) — no audio.
+- Deterministic parser flags ambiguity ("दो सौ या तीन सौ") and never guesses.
 - Large touch targets (≥48px, worker CTAs larger), minimal typing, simple navigation (worker: Home, Hisaab, Profile).
 
 ## 5. Direct UPI sharing (Web Share Target) — IMPLEMENTED
@@ -127,10 +139,18 @@ Decisions are recorded in `docs/API_DECISIONS.md`.
 - Return/reimbursement pages and `SettleForm` removed (no longer in the workflow). Historical records of those
   kinds still display; the backend RPCs remain.
 
+### Speech update (latest)
+- Text-to-speech removed everywhere (worker home read-aloud, record-detail listen, language-screen listen, profile
+  voice check/Hindi-voice warning, spoken voice-expense prompts/confirmations/results) and its translation keys.
+- Universal field-level speech-to-text added (see section 4). Playwright: **16/16** pass, including a new test for
+  note dictation, spoken amount → 500, no mic on credential fields, and no automatic submission (simulated engine).
+- Translations key check no longer scans the frozen `apps/mobile` (it still references removed keys; it is not built).
+
 ### Not tested (needs a real phone)
 - Sharing from PhonePe/Google Pay/Paytm/BHIM/gallery into the **installed** PWA (requires HTTPS or the Chrome
   insecure-origin flag / `adb reverse`; Android only lists installed PWAs that declare `share_target`).
-- Real Hindi/Hinglish speech recognition, Hindi TTS voices, Hindi bill OCR, camera capture, PDF printing.
+- Real speech recognition quality for Hindi, English and mixed Hinglish (only a simulated engine was tested —
+  do not claim reliable Hinglish support until tested on devices), Hindi bill OCR, camera capture, PDF printing.
 
 ## 10. Local startup (Windows)
 
@@ -157,6 +177,7 @@ npm run dev -w apps/developer-panel           # developer panel
 - Production not configured: hosted Supabase project, Vercel deployment, `ALLOWED_ORIGINS`, real owner/developer
   accounts (`scripts/create-owner.mjs`, `scripts/create-developer.mjs`) — to be done manually by the owner.
 - Supabase free plan has no managed backups (see `docs/HANDOVER.md`). Free plan allows 2 active projects per org.
-- Chrome speech recognition sends audio to Google's service and needs internet; Hindi TTS depends on installed voices.
+- Chrome speech recognition sends audio to Google's service and needs internet (on-device only where the language
+  pack is installed); Firefox has no SpeechRecognition (mic shows 'not available', typing still works).
 - Web Share Target, camera, microphone and install require HTTPS (or localhost).
 - Push notifications not implemented (in-app statuses only).

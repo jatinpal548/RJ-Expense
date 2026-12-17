@@ -1,14 +1,17 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Lang } from '@rjps/translations';
 
 /**
- * Web Speech API speech-to-text (Chrome on Android/desktop: `webkitSpeechRecognition`).
- * Chrome sends audio to Google's speech service, so it needs internet; the app says so on screen.
- * Recognition runs only between start() and the end event — no always-on microphone, no audio stored.
+ * Speech-to-text via the browser Web Speech API (Chrome/Android: Google speech service; on recent Android it can
+ * run on-device when the language pack is installed). One shared engine for field dictation and voice expenses:
+ * - only ONE microphone session at a time (starting a new one aborts the previous),
+ * - sessions stop when the owning component unmounts (leaving a screen),
+ * - no audio is stored, nothing is submitted automatically.
+ * Recognition language is a separate setting from the display language (default: Hindi + Hinglish).
  */
 export type VoiceState = 'idle' | 'listening' | 'done' | 'error';
 export type VoiceError = 'permission' | 'no_speech' | 'unavailable' | 'network' | 'language' | 'other';
+export type SpeechLang = 'hi-IN' | 'en-IN';
 
 interface RecResult { isFinal: boolean; 0: { transcript: string } }
 interface RecEvent { resultIndex: number; results: ArrayLike<RecResult> }
@@ -26,58 +29,106 @@ export function speechRecognitionCtor(): RecCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
-export function useVoiceInput(lang: Lang, onFinal?: (text: string) => void) {
+const LANG_KEY = 'rjps-stt-lang';
+export const getSpeechLang = (): SpeechLang => (typeof localStorage !== 'undefined' && localStorage.getItem(LANG_KEY) === 'en-IN' ? 'en-IN' : 'hi-IN');
+export const setSpeechLang = (l: SpeechLang) => localStorage.setItem(LANG_KEY, l);
+
+/* ------------------------------------------------------------------ single global session */
+let active: { rec: Recognition; cancel: () => void } | null = null;
+
+interface Handlers { onStart(): void; onPartial(text: string): void; onFinal(text: string): void; onError(e: VoiceError): void; onEnd(gotFinal: boolean, cancelled?: boolean): void }
+
+function startSession(h: Handlers): { stop(): void; abort(): void } | null {
+  const Ctor = speechRecognitionCtor();
+  if (!Ctor) { h.onError('unavailable'); h.onEnd(false); return null; }
+  active?.cancel(); // never two microphones at once
+  const rec = new Ctor();
+  rec.lang = getSpeechLang();
+  rec.interimResults = true;
+  rec.continuous = false;
+  rec.maxAlternatives = 1;
+  let got = false;
+  let cancelled = false;
+  let finalText = '';
+  rec.onstart = () => h.onStart();
+  rec.onresult = (e) => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i]!;
+      if (r.isFinal) finalText = `${finalText} ${r[0].transcript}`.trim();
+      else interim += r[0].transcript;
+    }
+    if (interim) h.onPartial(`${finalText} ${interim}`.trim());
+    else if (finalText) { got = true; h.onFinal(finalText); }
+  };
+  rec.onerror = (e) => {
+    if (e.error === 'aborted' || cancelled) return;
+    const map: Record<string, VoiceError> = { 'not-allowed': 'permission', 'service-not-allowed': 'permission', 'audio-capture': 'permission', 'no-speech': 'no_speech', network: 'network', 'language-not-supported': 'language' };
+    h.onError(map[e.error] ?? 'other');
+  };
+  rec.onend = () => {
+    if (active?.rec === rec) active = null;
+    if (!cancelled) h.onEnd(got);
+  };
+  const session = { rec, cancel: () => { cancelled = true; try { rec.abort(); } catch { /* not running */ } h.onEnd(false, true); } };
+  active = session;
+  try { rec.start(); } catch { active = null; h.onError('other'); h.onEnd(false); return null; }
+  return { stop: () => rec.stop(), abort: () => session.cancel() };
+}
+
+/* ------------------------------------------------------------------ dedicated voice-expense hook */
+export function useVoiceInput(onFinal?: (text: string) => void) {
   const [state, setState] = useState<VoiceState>('idle');
   const [partial, setPartial] = useState('');
   const [error, setError] = useState<VoiceError | null>(null);
-  const rec = useRef<Recognition | null>(null);
-  const got = useRef(false);
-  const cancelled = useRef(false);
-  const finalCb = useRef(onFinal);
   const [supported, setSupported] = useState(true);
-  useEffect(() => { finalCb.current = onFinal; });
+  const session = useRef<{ stop(): void; abort(): void } | null>(null);
+  const cb = useRef(onFinal);
+  useEffect(() => { cb.current = onFinal; });
   // eslint-disable-next-line react-hooks/set-state-in-effect -- browser capability, known only after hydration
   useEffect(() => { setSupported(!!speechRecognitionCtor()); }, []);
 
   const start = useCallback(() => {
-    const Ctor = speechRecognitionCtor();
     setError(null); setPartial('');
-    if (!Ctor) { setError('unavailable'); setState('error'); return; }
-    const r = new Ctor();
-    r.lang = lang === 'hi' ? 'hi-IN' : 'en-IN';
-    r.interimResults = true;
-    r.continuous = false;
-    r.maxAlternatives = 1;
-    got.current = false; cancelled.current = false;
-    r.onstart = () => setState('listening');
-    r.onresult = (e) => {
-      let interim = '';
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const res = e.results[i]!;
-        if (res.isFinal) {
-          const text = res[0].transcript.trim();
-          if (text) { got.current = true; setPartial(''); finalCb.current?.(text); }
-        } else interim += res[0].transcript;
-      }
-      if (interim) setPartial(interim);
-    };
-    r.onerror = (e) => {
-      if (e.error === 'aborted') return;
-      const map: Record<string, VoiceError> = { 'not-allowed': 'permission', 'service-not-allowed': 'permission', 'no-speech': 'no_speech', network: 'network', 'language-not-supported': 'language', 'audio-capture': 'permission' };
-      setError(map[e.error] ?? 'other');
-    };
-    r.onend = () => {
-      rec.current = null;
-      if (cancelled.current) { setState('idle'); return; }
-      setState(got.current ? 'done' : 'error');
-      if (!got.current) setError((x) => x ?? 'no_speech');
-    };
-    rec.current = r;
-    try { r.start(); } catch { setError('other'); setState('error'); }
-  }, [lang]);
-
-  const stop = useCallback(() => rec.current?.stop(), []);
-  const cancel = useCallback(() => { cancelled.current = true; rec.current?.abort(); setState('idle'); setPartial(''); setError(null); }, []);
-  useEffect(() => () => { cancelled.current = true; rec.current?.abort(); }, []);
+    let finalText = '';
+    session.current = startSession({
+      onStart: () => setState('listening'),
+      onPartial: setPartial,
+      onFinal: (t) => { finalText = t; setPartial(t); },
+      onError: (e) => setError(e),
+      onEnd: (got, cancelled) => {
+        session.current = null;
+        if (cancelled) { setState('idle'); setPartial(''); return; }
+        if (got && finalText) { setState('done'); setPartial(''); cb.current?.(finalText); }
+        else { setState((s) => (s === 'listening' ? 'error' : s === 'idle' ? 'idle' : 'error')); setError((x) => x ?? 'no_speech'); }
+      },
+    });
+  }, []);
+  const stop = useCallback(() => session.current?.stop(), []);
+  const cancel = useCallback(() => { session.current?.abort(); session.current = null; setState('idle'); setPartial(''); setError(null); }, []);
+  useEffect(() => () => { session.current?.abort(); }, []);
   return { state, partial, error, start, stop, cancel, supported };
+}
+
+/* ------------------------------------------------------------------ field dictation hook */
+export function useDictation(apply: (text: string, final: boolean) => void) {
+  const [listening, setListening] = useState(false);
+  const [error, setError] = useState<VoiceError | null>(null);
+  const session = useRef<{ stop(): void; abort(): void } | null>(null);
+  const cb = useRef(apply);
+  useEffect(() => { cb.current = apply; });
+
+  const toggle = useCallback(() => {
+    if (session.current) { session.current.stop(); return; }
+    setError(null);
+    session.current = startSession({
+      onStart: () => setListening(true),
+      onPartial: (t) => cb.current(t, false),
+      onFinal: (t) => cb.current(t, true),
+      onError: (e) => setError(e),
+      onEnd: (got, cancelled) => { session.current = null; setListening(false); if (!got && !cancelled) setError((x) => x ?? 'no_speech'); },
+    });
+  }, []);
+  useEffect(() => () => { session.current?.abort(); }, []);
+  return { listening, error, toggle, clearError: () => setError(null) };
 }

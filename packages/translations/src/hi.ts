@@ -4,8 +4,6 @@ import type { Dictionary } from './en';
  * Hinglish (language code `hi`): Roman-script everyday Hinglish first, with the SAME words written in
  * Devanagari in brackets where it helps workers who read Hindi script. Brackets are transliteration,
  * never formal Hindi. Common English words (Login, Save, UPI, PDF…) stay as they are.
- * Keys ending in "Speech", `voice.promptSpoken` and `profile.instructions` are spoken only, so they are
- * written once, in Devanagari, for the Hindi text-to-speech voice.
  */
 export const hi: Dictionary = {
   app: {
@@ -43,7 +41,6 @@ export const hi: Dictionary = {
     status: 'Status (स्टेटस)',
     yes: 'Haan (हाँ)',
     no: 'Nahi (नहीं)',
-    listen: 'Suniye (सुनिए)',
     showMore: 'Aur Dekhein (और देखें)',
     selectSite: 'Site Chunein (साइट चुनें)',
     selectWorker: 'Worker Chunein (वर्कर चुनें)',
@@ -333,8 +330,6 @@ export const hi: Dictionary = {
     scanCta: 'Bill Ki Photo (बिल की फोटो)',
     recent: 'Recent Hisaab (रीसेंट हिसाब)',
     moneyIn: 'Mile Paise (मिले पैसे)',
-    readAloud: 'Suniye (सुनिए)',
-    stopReading: 'Rokein (रोकें)',
     balancesHidden: 'Amount dekhne ke liye tap karein',
     unsynced: '{{count}} entry abhi send nahi hui (सेंड नहीं हुई)',
     sendNow: 'Abhi Bhejein (अभी भेजें)',
@@ -373,7 +368,6 @@ export const hi: Dictionary = {
   voice: {
     title: 'Bolkar Kharcha Batayein (बोलकर खर्चा बताएं)',
     prompt: 'Aise bolein: “Aaj khane ke dhai sau rupaye”',
-    promptSpoken: 'बोलिए, कितना खर्चा हुआ और किस चीज़ पर।',
     listening: 'Sun rahe hain… (सुन रहे हैं)',
     tapToStart: 'Mic dabayein aur bolein (माइक दबाएं और बोलें)',
     stop: 'Rokein (रोकें)',
@@ -397,11 +391,6 @@ export const hi: Dictionary = {
     change: 'Badlein (बदलें)',
     tryAgain: 'Phir Se Bolein (फिर से बोलें)',
     typeInstead: 'Likhkar Add Karein (लिखकर ऐड करें)',
-    totalOf: 'टोटल {{amount}}, {{count}} एंट्री',
-    confirmSpeech: '{{category}} का खर्चा {{amount}}, {{site}} साइट। क्या यह सही है?',
-    savedSpeech: 'सेव हो गया। अप्रूवल के लिए भेज दिया।',
-    queuedSpeech: 'इंटरनेट नहीं है। एंट्री फ़ोन में सेव हो गई है, बाद में भेज देंगे।',
-    errorSpeech: 'सेव नहीं हुआ। दोबारा ट्राई करें।',
   },
   scan: {
     title: 'Bill Ki Photo (बिल की फोटो)',
@@ -409,16 +398,15 @@ export const hi: Dictionary = {
   },
   profile: {
     title: 'Profile',
+    speechLang: 'Bolne Ki Language (बोलने की लैंग्वेज)',
+    speechHi: 'Hindi / Hinglish',
+    speechHint: 'Hindi/Hinglish mein English shabd bhi samajh aate hain. Mic ke liye zyadatar phones mein internet chahiye.',
     role_owner: 'Malik (Owner)',
     role_worker: 'Worker (वर्कर)',
     appVersion: 'App version {{version}}',
     sync: 'Sync Status (सिंक स्टेटस)',
     allSynced: 'Sab kuch send ho gaya hai (सब कुछ सेंड हो गया है)',
     pendingSync: '{{count}} send karna baaki',
-    voiceCheck: 'Voice Check (वॉइस चेक)',
-    ttsMissing: 'Is phone mein Hindi voice nahi hai. Normal voice mein bola jayega.',
-    readAloudAll: 'Tarika Suniye (तरीका सुनिए)',
-    instructions: 'बड़ा माइक दबाइए और बताइए कितना खर्चा हुआ, जैसे: आज खाने के ढाई सौ रुपये। अमाउंट चेक करके सही है दबाइए।',
   },
   sync: {
     title: 'Abhi Send Nahi Hua (अभी सेंड नहीं हुआ)',

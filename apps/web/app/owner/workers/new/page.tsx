@@ -58,10 +58,10 @@ export default function NewWorker() {
         <div className="flex flex-col gap-4 pt-4">
           {!online ? <Notice text={t('common.onlineRequired')} /> : null}
           <Field label={t('workersScreen.name')} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} error={errs.name} autoFocus />
-          <Field label={t('workersScreen.phone')} value={phone} onChange={(e) => onPhone(e.target.value)} inputMode="tel" maxLength={16} optional={t('common.optional')} />
-          <Field label={t('workersScreen.username')} value={username} onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s/g, ''))} autoCapitalize="none" hint={t('workersScreen.usernameHint')} error={errs.username} maxLength={32} />
+          <Field noMic label={t('workersScreen.phone')} value={phone} onChange={(e) => onPhone(e.target.value)} inputMode="tel" maxLength={16} optional={t('common.optional')} />
+          <Field noMic label={t('workersScreen.username')} value={username} onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s/g, ''))} autoCapitalize="none" hint={t('workersScreen.usernameHint')} error={errs.username} maxLength={32} />
           <div className="flex items-end gap-2">
-            <div className="flex-1"><Field label={t('workersScreen.password')} value={password} onChange={(e) => setPassword(e.target.value)} autoCapitalize="none" error={errs.password} maxLength={72} /></div>
+            <div className="flex-1"><Field noMic label={t('workersScreen.password')} value={password} onChange={(e) => setPassword(e.target.value)} autoCapitalize="none" error={errs.password} maxLength={72} /></div>
             <Button variant="secondary" icon={RefreshCw} onClick={() => setPassword(generatePassword())}>{t('workersScreen.generate')}</Button>
           </div>
           <p className="text-sm text-muted">{t('workersScreen.passwordHint')}</p>

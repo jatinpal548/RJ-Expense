@@ -8,7 +8,8 @@ import { PAGE_SIZE, type Kind, type RecordFilters } from '@/lib/api';
 import { RANGES, rangeOf } from './finance';
 import { RecordListItem } from './records';
 import { PickerSheet } from './sheet';
-import { Button, Chip, Empty, Spinner, inputCls } from './ui';
+import { Button, Chip, Empty, Spinner } from './ui';
+import { DictationHint, MicButton, useFieldDictation } from './dictation';
 
 const KINDS: Kind[] = ['advance', 'worker_expense', 'owner_expense', 'advance_return', 'reimbursement', 'reversal'];
 
@@ -42,6 +43,7 @@ export function RecordsBrowser({ owner, initial, onState }: { owner: boolean; in
   const [counts, setCounts] = useState<Record<number, number>>({});
   const [pages, setPages] = useState(1);
   const q = useDebounced(search, 350);
+  const dict = useFieldDictation(search, setSearch);
   const { from, to } = rangeOf(range);
   const filters = useMemo<RecordFilters>(() => ({ search: q, from, to, siteId, workerId: owner ? workerId : null, kinds: kind ? [kind] : undefined, pendingOnly }), [q, from, to, siteId, workerId, kind, pendingOnly, owner]);
   const key = JSON.stringify(filters);
@@ -66,7 +68,9 @@ export function RecordsBrowser({ owner, initial, onState }: { owner: boolean; in
           <Search className="size-5 text-muted" aria-hidden />
           <input aria-label={t('common.search')} placeholder={t('records.searchPlaceholder')} value={search} onChange={(e) => setSearch(e.target.value)} className="min-w-0 flex-1 bg-transparent py-2 text-base focus:outline-none" />
           {search ? <button type="button" aria-label={t('common.close')} onClick={() => setSearch('')}><X className="size-5 text-faint" aria-hidden /></button> : null}
+          <MicButton listening={dict.listening} onClick={dict.toggle} className="-mr-2" />
         </div>
+        <DictationHint listening={dict.listening} error={dict.error} />
       </div>
       <div className="flex gap-2 overflow-x-auto px-4 py-3 [scrollbar-width:none]">
         <Chip label={t('records.pendingOnly')} icon={Clock} selected={pendingOnly} onClick={() => setPendingOnly(!pendingOnly)} />

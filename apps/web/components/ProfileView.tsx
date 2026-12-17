@@ -2,15 +2,14 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { CloudUpload, Download, LogOut, Mic, Volume2 } from 'lucide-react';
+import { CloudUpload, Download, LogOut, Mic } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { sb } from '@/lib/supabase';
 import { setMyLanguage } from '@/lib/api';
 import { localDb } from '@/lib/localDb';
 import { removeQueued, retryItem } from '@/lib/queue';
-import { hindiVoiceAvailable, speak } from '@/lib/tts';
-import { speechRecognitionCtor } from '@/lib/voice';
+import { getSpeechLang, setSpeechLang, speechRecognitionCtor, type SpeechLang } from '@/lib/voice';
 import { APP_VERSION } from '@/lib/config';
 import { dateLabel, inr, categoryName } from '@/lib/format';
 import { Page, TopBar } from './shell';
@@ -30,15 +29,15 @@ export function ProfileView({ tab }: { tab: boolean }) {
   const [pwd, setPwd] = useState('');
   const [pwd2, setPwd2] = useState('');
   const [pwdBusy, setPwdBusy] = useState(false);
-  const [hiVoice, setHiVoice] = useState<boolean | null>(null);
+  const [speechLang, setSpeechLangState] = useState<SpeechLang>('hi-IN');
   const [stt, setStt] = useState<boolean | null>(null);
   const [install, setInstall] = useState<InstallEvent | null>(null);
   const [confirm, setConfirm] = useState<null | 'logout' | { discard: string }>(null);
 
   useEffect(() => {
-    hindiVoiceAvailable().then(setHiVoice);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- browser capability check after hydration
     setStt(!!speechRecognitionCtor());
+    setSpeechLangState(getSpeechLang());
     const onPrompt = (e: Event) => { e.preventDefault(); setInstall(e as InstallEvent); };
     window.addEventListener('beforeinstallprompt', onPrompt);
     return () => window.removeEventListener('beforeinstallprompt', onPrompt);
@@ -87,11 +86,12 @@ export function ProfileView({ tab }: { tab: boolean }) {
           </ul>
         )}
 
-        <SectionTitle title={t('profile.voiceCheck')} />
+        <SectionTitle title={t('profile.speechLang')} />
         <div className="flex flex-col gap-2">
-          {hiVoice === false ? <Notice text={t('profile.ttsMissing')} /> : null}
+          <Segmented large label={t('profile.speechLang')} value={speechLang} onChange={(v) => { setSpeechLang(v); setSpeechLangState(v); }}
+            options={[{ value: 'hi-IN', label: t('profile.speechHi') }, { value: 'en-IN', label: 'English' }]} />
+          <p className="text-sm text-muted">{t('profile.speechHint')}</p>
           {stt === false ? <Notice icon={Mic} text={t('voice.unavailable')} /> : null}
-          <Button variant="secondary" icon={Volume2} onClick={() => speak(t('profile.instructions'), lang)}>{t('profile.readAloudAll')}</Button>
           {install ? <Button variant="secondary" icon={Download} onClick={async () => { await install.prompt(); setInstall(null); }}>{lang === 'hi' ? 'App Install Karein (ऐप इंस्टॉल करें)' : 'Install app on this phone'}</Button> : null}
         </div>
 

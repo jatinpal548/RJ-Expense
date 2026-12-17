@@ -13,7 +13,6 @@ import { readPaymentScreenshot, readReceipt } from '@/lib/ocr';
 import { invalidateFinance } from '@/lib/query';
 import { inr } from '@/lib/format';
 import { uuid } from '@/lib/files';
-import { speak } from '@/lib/tts';
 import { useDraft } from '@/lib/useDraft';
 import { Page, TopBar } from '@/components/shell';
 import { CategoryGrid, DateField, ProofPicker, SelectField, useProofs } from '@/components/inputs';
@@ -96,11 +95,10 @@ function ExpenseForm({ initial, correct, reviewReason, scan, shared }: { initial
       business_date: form.date, payment_method: form.method, note: form.note.trim() || null, no_bill: form.noBill && !proofs.ready.length, supersedes: correct ?? null,
     }, proofs.ready);
     setBusy(false);
-    if (r.state === 'rejected') { setServerError(r.error); void speak(t('voice.errorSpeech'), lang); return; }
+    if (r.state === 'rejected') { setServerError(r.error); return; }
     await draft.clear();
     if (r.state === 'sent') invalidateFinance();
     toast(r.state === 'sent' ? t('expense.submitted') : t('expense.queued'), r.state === 'sent' ? 'success' : 'info');
-    void speak(r.state === 'sent' ? t('voice.savedSpeech') : t('voice.queuedSpeech'), lang);
     if (another) {
       setForm((f) => ({ ...blank(), siteId: f.siteId, date: f.date }));
       setRecordId(uuid());

@@ -1,13 +1,12 @@
 'use client';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Camera, CloudUpload, Mic, PencilLine, Square, Volume2 } from 'lucide-react';
+import { Camera, CloudUpload, Mic, PencilLine } from 'lucide-react';
 import { spokenAmount } from '@rjps/shared';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { useAssignments, useRecordsPage, useSites, useWallets } from '@/lib/hooks';
 import { inr } from '@/lib/format';
-import { speak, stopSpeaking } from '@/lib/tts';
 import { OfflineBanner } from '@/components/shell';
 import { devanagari, rich, roman } from '@/lib/rich';
 import { RecordListItem } from '@/components/records';
@@ -20,7 +19,6 @@ export default function WorkerHome() {
   const assignments = useAssignments({ activeOnly: true });
   const sites = useSites();
   const recent = useRecordsPage({}, 0);
-  const [speaking, setSpeaking] = useState(false);
   const totals = useMemo(() => {
     const w = wallets.data ?? [];
     const sum = (k: 'advances_received' | 'approved_spend' | 'advance_held' | 'reimbursement_owed' | 'pending_amount' | 'pending_advance') => w.reduce((a, x) => a + x[k], 0);
@@ -28,18 +26,6 @@ export default function WorkerHome() {
   }, [wallets.data]);
   const mySites = (assignments.data ?? []).map((a) => sites.data?.find((s) => s.id === a.site_id)?.name).filter(Boolean) as string[];
 
-  const readAloud = () => {
-    if (speaking) { stopSpeaking(); setSpeaking(false); return; }
-    const text = [
-      t('worker.hello', { name: profile?.full_name ?? '' }),
-      mySites.length ? t('worker.currentSite', { site: mySites.join(', ') }) : t('worker.noSite'),
-      `${t('worker.myExpenses')}: ${spokenAmount(totals.spent + totals.pending, lang)}`,
-      `${t('worker.received')}: ${spokenAmount(totals.received, lang)}`,
-      t('profile.instructions'),
-    ].filter(Boolean).join('. ');
-    setSpeaking(true);
-    void speak(text, lang, () => setSpeaking(false));
-  };
 
   return (
     <>
@@ -50,7 +36,6 @@ export default function WorkerHome() {
             <h1 className="truncate text-2xl font-semibold">{t('worker.hello', { name: profile?.full_name ?? '' })}</h1>
             <p className="truncate text-muted">{mySites.length ? t('worker.currentSite', { site: mySites.join(', ') }) : t('worker.noSite')}</p>
           </div>
-          <IconButton icon={speaking ? Square : Volume2} label={speaking ? t('worker.stopReading') : t('worker.readAloud')} onClick={readAloud} className="text-accent" />
         </div>
 
         {unsynced ? (

@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Check, FileText, History, Image as ImageIcon, MessageSquareWarning, Pencil, Undo2, Volume2, X } from 'lucide-react';
+import { Check, FileText, History, Image as ImageIcon, MessageSquareWarning, Pencil, Undo2, X } from 'lucide-react';
 import { formatTimestampIST, spokenAmount } from '@rjps/shared';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
@@ -12,7 +12,6 @@ import { errorKey } from '@/lib/errors';
 import { invalidateFinance } from '@/lib/query';
 import { dateLabel, inr, kindLabel, recordCategory } from '@/lib/format';
 import { uuid } from '@/lib/files';
-import { speak } from '@/lib/tts';
 import { Page, TopBar } from './shell';
 import { StatusBadge } from './records';
 import { ConfirmSheet, PromptSheet } from './sheet';
@@ -68,7 +67,7 @@ export function RecordDetail({ id, owner }: { id: string; owner: boolean }) {
 
   return (
     <>
-      <TopBar title={t('records.detail')} right={<IconButton icon={Volume2} label={t('common.listen')} onClick={() => speak(`${title}. ${spokenAmount(r.amount_paise, lang)}. ${r.site_name}. ${r.is_reversed ? t('statuses.reversed') : t(`statuses.${r.status}`)}. ${r.review_reason ?? ''}`, lang)} />} />
+      <TopBar title={t('records.detail')} />
       <Page footer={canReview ? (
         <>
           <Button variant="danger" icon={X} className="flex-1" disabled={!online} loading={busy === 'reject'} onClick={() => setPrompt('reject')}>{t('records.reject')}</Button>
