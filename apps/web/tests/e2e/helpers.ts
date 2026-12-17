@@ -3,6 +3,12 @@ import { join } from 'node:path';
 import { expect, type Browser, type Page } from '@playwright/test';
 
 interface Cred { role: string; username?: string; mobile?: string; email?: string; password: string }
+// E2E tests create users, sites and records: never run them against a hosted project.
+// `next start` (used by the E2E web server) prefers .env.production.local over .env.local
+const readEnv = (f: string) => { try { return /NEXT_PUBLIC_SUPABASE_URL=(.*)/.exec(readFileSync(join(__dirname, '../..', f), 'utf8'))?.[1]?.trim(); } catch { return undefined; } };
+const apiUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? readEnv('.env.production.local') ?? readEnv('.env.local') ?? '';
+if (!/127\.0\.0\.1|localhost|192\.168\./.test(apiUrl)) throw new Error(`E2E tests refuse to run against ${apiUrl || 'an unknown backend'} — point apps/web/.env.local at the local stack.`);
+
 const creds: Cred[] = JSON.parse(readFileSync(join(__dirname, '../../../../supabase/dev-credentials.local.json'), 'utf8')).accounts;
 export const cred = (username: string) => {
   const c = creds.find((x) => x.username === username);

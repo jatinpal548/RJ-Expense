@@ -22,6 +22,10 @@ function env() {
 }
 
 const E = env();
+if (!/127\.0\.0\.1|localhost/.test(E.url)) {
+  console.error(`Refusing to run integration tests against ${E.url}: they create synthetic users and records. Local stack only.`);
+  process.exit(1);
+}
 const mobileEmail = (m) => `${m.replace(/\D/g, '')}@phone.rjps.invalid`;
 const randomMobile = () => `+919${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
 const run = Date.now().toString(36);

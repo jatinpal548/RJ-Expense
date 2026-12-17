@@ -5,7 +5,7 @@ const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 export const configured = !!url && !!key;
 
 // Session lives in sessionStorage: closing the tab signs the developer out.
-export const supabase = createClient(url ?? 'http://127.0.0.1:55321', key ?? 'missing', {
+export const supabase = createClient(url ?? 'https://not-configured.invalid', key ?? 'missing', {
   auth: { storage: window.sessionStorage, persistSession: true, autoRefreshToken: true },
 });
 
