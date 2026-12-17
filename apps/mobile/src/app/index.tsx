@@ -19,6 +19,8 @@ export default function Index() {
 
   if (lang === 'none') return <Redirect href="/language" />;
   if (ready && !session) return <Redirect href="/login" />;
+  // signed in but the profile could not be loaded (offline first start): sign in again when online
+  if (ready && lang === 'set' && session && !profile) return <Redirect href="/login" />;
   if (loading) return <View style={{ flex: 1, backgroundColor: colors.heroBg }} />;
   return <Redirect href={profile!.role === 'owner' ? '/owner/home' : '/worker/home'} />;
 }

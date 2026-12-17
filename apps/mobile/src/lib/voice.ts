@@ -15,8 +15,9 @@ export function useVoiceInput(lang: Lang) {
   const [finalText, setFinalText] = useState('');
   const [error, setError] = useState<VoiceError | null>(null);
   const gotResult = useRef(false);
+  const cancelled = useRef(false);
 
-  useSpeechRecognitionEvent('start', () => { setState('listening'); gotResult.current = false; });
+  useSpeechRecognitionEvent('start', () => { setState('listening'); gotResult.current = false; cancelled.current = false; });
   useSpeechRecognitionEvent('result', (e) => {
     const text = e.results[0]?.transcript ?? '';
     if (e.isFinal) { gotResult.current = true; setFinalText(text); setPartial(''); }
@@ -32,6 +33,7 @@ export function useVoiceInput(lang: Lang) {
     setState('error');
   });
   useSpeechRecognitionEvent('end', () => {
+    if (cancelled.current) { setState('idle'); return; }
     setState((s) => (s === 'error' ? s : gotResult.current ? 'done' : 'error'));
     if (!gotResult.current) setError((x) => x ?? 'no_speech');
   });
@@ -56,7 +58,7 @@ export function useVoiceInput(lang: Lang) {
   }, [lang]);
 
   const stop = useCallback(() => ExpoSpeechRecognitionModule.stop(), []);
-  const cancel = useCallback(() => { ExpoSpeechRecognitionModule.abort(); setState('idle'); setPartial(''); }, []);
+  const cancel = useCallback(() => { cancelled.current = true; ExpoSpeechRecognitionModule.abort(); setState('idle'); setPartial(''); setError(null); }, []);
 
   useEffect(() => () => { try { ExpoSpeechRecognitionModule.abort(); } catch { /* not running */ } }, []);
 

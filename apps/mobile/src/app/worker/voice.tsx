@@ -46,16 +46,23 @@ export default function VoiceExpense() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const started = useRef(false);
+  const mounted = useRef(true);
+  const autoStart = useRef(true);
 
   useEffect(() => { if (!siteId && ws.sites.length === 1) setSiteId(ws.sites[0]!.id); }, [ws.sites, siteId]);
 
-  const listen = () => { stopSpeaking(); setError(null); voice.start(); };
-  // spoken prompt first, then open the mic (never both at once, so the prompt is not transcribed)
+  const listen = () => { autoStart.current = false; stopSpeaking(); setError(null); voice.start(); };
+  // spoken prompt first, then open the mic (never both at once, so the prompt is not transcribed).
+  // The mic opens automatically only once, only if the screen is still open and the user has not acted.
   useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    speak(t('voice.promptSpoken'), lang, () => listen());
-    return () => { stopSpeaking(); };
+    mounted.current = true;
+    if (!started.current) {
+      started.current = true;
+      speak(t('voice.promptSpoken'), lang, () => {
+        if (mounted.current && autoStart.current) { autoStart.current = false; voice.start(); }
+      });
+    }
+    return () => { mounted.current = false; autoStart.current = false; stopSpeaking(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // parse a final transcript into editable drafts

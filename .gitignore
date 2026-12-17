@@ -17,3 +17,5 @@ artifacts/*.aab
 .DS_Store
 *.log
 supabase/functions/.env
+supabase/dev-credentials.local.json
+apps/developer-panel/.env

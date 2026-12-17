@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import * as Crypto from 'expo-crypto';
@@ -8,7 +8,7 @@ import { parseRupeesToPaise, paiseToInput, suggestSplit, todayIST } from '@rjps/
 import { useAuth } from '../../lib/auth';
 import { useSync } from '../../lib/sync';
 import { useRecord } from '../../lib/queries';
-import type { Method } from '../../lib/api';
+import { checkDuplicates, type Method } from '../../lib/api';
 import { submitWorkerExpense } from '../../lib/submit';
 import { ocrAvailable, readReceipt } from '../../lib/ocr';
 import { inr } from '../../lib/format';
@@ -89,7 +89,7 @@ export default function WorkerExpense() {
   const exceeds = !!paise && advancePaise > Math.max(0, available);
   const split = paise ? suggestSplit(paise, available) : null;
 
-  const submit = async () => {
+  const submit = async (skipDup = false) => {
     const e: Record<string, string> = {};
     if (!paise) e.amount = t('expense.invalidAmount');
     if (!form.categoryId) e.category = t('expense.required');
@@ -98,6 +98,17 @@ export default function WorkerExpense() {
     if (form.funding === 'split' && paise && (advancePaise <= 0 || advancePaise >= paise)) e.split = t('errors.allocation_mismatch');
     setErrors(e);
     if (Object.keys(e).length || !uid || !paise) return;
+    if (!skipDup && online && proofs.ready.length) {
+      // repeated-photo warning, limited server-side to this worker's own uploads
+      const d = await checkDuplicates(null, proofs.ready.map((p) => p.sha256)).catch(() => null);
+      if (d?.images.length) {
+        Alert.alert(t('errors.duplicate'), t('payment.duplicateImage'), [
+          { text: t('common.cancel'), style: 'cancel' },
+          { text: t('payment.saveAnyway'), onPress: () => submit(true) },
+        ]);
+        return;
+      }
+    }
     setBusy(true); setServerError(null);
     const payload = {
       id: recordId, site_id: form.siteId!, category_id: form.categoryId!, amount_paise: paise, advance_paise: advancePaise, personal_paise: paise - advancePaise,
@@ -119,7 +130,7 @@ export default function WorkerExpense() {
 
   return (
     <Screen header={<Header title={params.correct ? t('expense.editTitle') : t('expense.title')} />}
-      footer={<Button large icon="send" label={busy ? t('expense.submitting') : t('expense.submit')} loading={busy} disabled={proofs.busy} onPress={submit} />}>
+      footer={<Button large icon="send" label={busy ? t('expense.submitting') : t('expense.submit')} loading={busy} disabled={proofs.busy} onPress={() => submit()} />}>
       <View style={{ gap: space.lg, paddingTop: space.sm }}>
         {params.correct && original.data?.review_reason ? <Notice tone="danger" icon="message-alert-outline" text={original.data.review_reason} /> : null}
         {scanNote ? <Notice tone="accent" icon="text-recognition" text={scanNote} /> : null}

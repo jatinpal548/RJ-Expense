@@ -46,6 +46,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const p = await fetchProfile(s.user.id);
       if (!p || !p.active) {
+        userInitiatedSignOut.current = true;
         await supabase.auth.signOut({ scope: 'local' });
         setNotice(p ? 'auth.errors.inactive' : 'auth.errors.noProfile');
         setProfile(null);

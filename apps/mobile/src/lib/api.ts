@@ -167,7 +167,8 @@ export async function uploadProofs(userId: string, recordId: string, proofs: Loc
   for (const p of proofs) {
     const path = `${userId}/${recordId}/${p.id}.${p.ext}`;
     const bytes = await readBytes(p.uri);
-    const { error } = await supabase.storage.from(PROOF_BUCKET).upload(path, bytes, { contentType: p.mime, upsert: false });
+    const body = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+    const { error } = await supabase.storage.from(PROOF_BUCKET).upload(path, body, { contentType: p.mime, upsert: false });
     if (error && !/exists|duplicate|409/i.test(`${error.message} ${(error as { statusCode?: string }).statusCode ?? ''}`)) throw error;
     out.push({ id: p.id, path, mime: p.mime, size: p.size, sha256: p.sha256 });
   }
