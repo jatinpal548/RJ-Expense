@@ -25,7 +25,7 @@ Docs: [architecture & security](docs/ARCHITECTURE.md) · [accounting rules](docs
 |---|---|---|
 | Node.js | 24.x (npm 11) | workspaces |
 | JDK | 17 | Android Gradle builds |
-| Android SDK | platforms 35/36, build-tools 36, NDK 28 | set `ANDROID_HOME` |
+| Android SDK | platform 36, build-tools 36, NDK 27.1.12297006, **CMake 3.31.6** | set `ANDROID_HOME`; `sdkmanager "cmake;3.31.6" "ndk;27.1.12297006"` (CMake 3.22's Ninja fails on long Windows paths) |
 | Docker Desktop | 29.x | only for the local Supabase stack |
 | Supabase CLI | 3.6 via `npx supabase` | no global install needed |
 

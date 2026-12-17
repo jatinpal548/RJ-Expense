@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -36,20 +36,29 @@ export default function VoiceExpense() {
   const toast = useToast();
   const cats = useCategoryOptions();
   const ws = useWorkerSites();
-  const voice = useVoiceInput(lang);
   const [items, setItems] = useState<Item[]>([]);
   const [issues, setIssues] = useState<VoiceIssue[]>([]);
   const [transcript, setTranscript] = useState('');
   const [date, setDate] = useState(todayIST());
-  const [siteId, setSiteId] = useState<string | null>(null);
+  const [pickedSite, setSiteId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const onFinal = (text: string) => {
+    const r = parseExpenseSpeech(text);
+    setTranscript(r.transcript);
+    setIssues(r.issues);
+    setItems(r.drafts.map((d) => ({ id: Crypto.randomUUID(), amount: d.amountPaise ? paiseToInput(d.amountPaise) : '', categoryId: d.categoryId, issues: d.issues, funding: 'advance' })));
+    if (r.dayOffset !== null) setDate(addDays(todayIST(), r.dayOffset));
+    setEditing(r.status !== 'ok');
+    if (r.status === 'no_amount' || r.status === 'empty') speak(t('voice.notUnderstood'), lang);
+  };
+  const voice = useVoiceInput(lang, onFinal);
   const started = useRef(false);
   const mounted = useRef(true);
   const autoStart = useRef(true);
 
-  useEffect(() => { if (!siteId && ws.sites.length === 1) setSiteId(ws.sites[0]!.id); }, [ws.sites, siteId]);
+  const siteId = ws.sites.some((s) => s.id === pickedSite) ? pickedSite : ws.sites.length === 1 ? ws.sites[0]!.id : null;
 
   const listen = () => { autoStart.current = false; stopSpeaking(); setError(null); voice.start(); };
   // spoken prompt first, then open the mic (never both at once, so the prompt is not transcribed).
@@ -65,17 +74,6 @@ export default function VoiceExpense() {
     return () => { mounted.current = false; autoStart.current = false; stopSpeaking(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // parse a final transcript into editable drafts
-  useEffect(() => {
-    if (voice.state !== 'done' || !voice.finalText) return;
-    const r = parseExpenseSpeech(voice.finalText);
-    setTranscript(r.transcript);
-    setIssues(r.issues);
-    setItems(r.drafts.map((d) => ({ id: Crypto.randomUUID(), amount: d.amountPaise ? paiseToInput(d.amountPaise) : '', categoryId: d.categoryId, issues: d.issues, funding: 'advance' })));
-    if (r.dayOffset !== null) setDate(addDays(todayIST(), r.dayOffset));
-    setEditing(r.status !== 'ok');
-    if (r.status === 'no_amount' || r.status === 'empty') speak(t('voice.notUnderstood'), lang);
-  }, [voice.state, voice.finalText]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const catLabel = (id: string | null) => cats.find((c) => c.id === id)?.label ?? '';
   const siteName = ws.sites.find((s) => s.id === siteId)?.name ?? '';
@@ -87,12 +85,12 @@ export default function VoiceExpense() {
   const complete = parsed.length > 0 && parsed.every((i) => i.paise && i.categoryId) && !!siteId;
   const canConfirm = complete && !exceeds && !saving;
 
-  const confirmText = useMemo(() => {
+  const confirmText = (() => {
     if (!complete) return '';
     const parts = parsed.map((i) => t('voice.confirmSpeech', { category: catLabel(i.categoryId), amount: spokenAmount(i.paise!, lang), site: siteName }).replace(/[?।]?\s*$/, ''));
     if (parsed.length === 1) return t('voice.confirmSpeech', { category: catLabel(parsed[0]!.categoryId), amount: spokenAmount(parsed[0]!.paise!, lang), site: siteName });
     return `${parts.join('. ')}. ${t('voice.totalOf', { amount: spokenAmount(total, lang), count: parsed.length })}. ${t('voice.isCorrect')}`;
-  }, [complete, JSON.stringify(parsed), siteName, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  })();
 
   // speak the proposal once it is complete and not being edited
   useEffect(() => { if (confirmText && !editing && !saving) speak(confirmText, lang); }, [confirmText, editing]); // eslint-disable-line react-hooks/exhaustive-deps

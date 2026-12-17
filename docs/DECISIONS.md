@@ -25,8 +25,16 @@
 | 21 | Developer console session in `sessionStorage`, TOTP required (`aal2`), strict CSP in builds | small private tool; closing the tab ends the session | localStorage |
 | 22 | Release APK signed with the debug key and labelled *preview* | no business keystore exists yet; must not invent signing identity | generate a keystore on this PC (owner should own it) |
 | 23 | APK ABIs: arm64-v8a + x86_64 | modern phones + emulator; halves build time and size | all four ABIs |
+| 24 | App native build uses SDK CMake 3.31.6 (`plugins/withShortCmakeObjectPaths.js`) | CMake 3.22.1 ships Ninja 1.10, which fails on >260-char object paths generated for RN codegen libraries on Windows; CMake 3.31.6 ships Ninja 1.12.1 (long-path aware; Windows `LongPathsEnabled` was already on) | `CMAKE_OBJECT_PATH_MAX` (tried — Ninja path not shortened), moving the repo to a shorter path (still >260) |
 
 ## Build network
 On this Windows machine Java timed out downloading Gradle (`services.gradle.org` redirect) while `curl` worked.
 The distribution was fetched with curl into `~/.gradle/wrapper/dists` and verified against the published SHA-256;
 builds run with `-Djava.net.preferIPv4Stack=true`.
+
+## Build tools installed on this PC during the build
+- NDK 27.1.12297006 (auto-installed by Gradle; required by React Native 0.88).
+- SDK CMake 3.31.6: downloaded from `dl.google.com/android/repository/cmake-3.31.6-windows.zip`, SHA-1
+  verified against Google's `repository2-3.xml`, extracted to `%LOCALAPPDATA%\Android\Sdk\cmake\3.31.6`;
+  `android/local.properties` gets `cmake.dir=…` (on other machines install it with
+  `sdkmanager "cmake;3.31.6"` instead).

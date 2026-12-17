@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -42,20 +42,16 @@ export default function RecordPayment() {
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const proofs = useProofs(uid);
-  const draft = useDraft(uid, 'owner-payment', form, mode === 'form' && !ocr);
+  const draft = useDraft(uid, 'owner-payment', form, !params.worker, (d) => {
+    if (d.amount) { setForm(d); setMode('form'); toast(t('expense.draftRestored'), 'info'); }
+  });
   const assignments = useAssignments({ workerId: form.workerId ?? undefined, activeOnly: true });
-
-  useEffect(() => {
-    if (draft.restored && !params.worker && mode === 'choose' && draft.restored.amount) { setForm(draft.restored); setMode('form'); toast(t('expense.draftRestored'), 'info'); }
-  }, [draft.restored]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   const workerSites = useMemo(() => (assignments.data ?? []).map((a) => sites.data?.find((s) => s.id === a.site_id)).filter((s): s is NonNullable<typeof s> => !!s && !s.archived_at), [assignments.data, sites.data]);
-  useEffect(() => {
-    if (workerSites.length === 1) set('siteId', workerSites[0]!.id);
-    else if (form.siteId && !workerSites.some((s) => s.id === form.siteId)) set('siteId', null);
-  }, [workerSites]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the chosen site must belong to the chosen worker; default to the only one
+  const siteId = workerSites.some((s) => s.id === form.siteId) ? form.siteId : workerSites.length === 1 ? workerSites[0]!.id : null;
 
   const pickScreenshot = async (camera: boolean) => {
     const r = camera
@@ -87,7 +83,7 @@ export default function RecordPayment() {
     const paise = parseRupeesToPaise(form.amount);
     if (!paise || paise <= 0) e.amount = t('expense.invalidAmount');
     if (!form.workerId) e.worker = t('expense.required');
-    if (!form.siteId) e.site = t('expense.chooseSite');
+    if (!siteId) e.site = t('expense.chooseSite');
     if (ocr && ocr.status !== 'success' && !confirmed) e.confirm = t('payment.statusWarning');
     setErrors(e);
     if (Object.keys(e).length || !uid) return;
@@ -108,7 +104,7 @@ export default function RecordPayment() {
       }
       const attachments = await uploadProofs(uid, recordId, proofs.ready);
       await recordAdvance({
-        id: recordId, worker_id: form.workerId!, site_id: form.siteId!, amount_paise: paise!, business_date: form.date,
+        id: recordId, worker_id: form.workerId!, site_id: siteId!, amount_paise: paise!, business_date: form.date,
         payment_method: form.method, reference: form.reference.trim() || null, note: form.note.trim() || null,
         ocr_status: ocr?.status ?? null, confirmed_success: ocr ? ocr.status === 'success' || confirmed : undefined,
       }, attachments);
@@ -177,7 +173,7 @@ export default function RecordPayment() {
           onChange={(v) => set('workerId', v)} />
         {form.workerId ? (
           workerSites.length === 0 ? <Notice tone="warning" text={t('errors.not_assigned')} /> :
-          <SelectField label={t('common.site')} placeholder={t('common.selectSite')} value={form.siteId} error={errors.site}
+          <SelectField label={t('common.site')} placeholder={t('common.selectSite')} value={siteId} error={errors.site}
             options={workerSites.map((s) => ({ value: s.id, label: s.name, icon: 'map-marker-outline' }))} onChange={(v) => set('siteId', v)} />
         ) : null}
         <DateField label={t('common.date')} value={form.date} onChange={(v) => set('date', v)} />

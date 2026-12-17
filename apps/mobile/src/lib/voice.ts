@@ -9,18 +9,20 @@ export type VoiceError = 'permission' | 'no_speech' | 'unavailable' | 'network' 
  * Wraps Android SpeechRecognizer via expo-speech-recognition.
  * No always-on mic: recognition runs only between start() and the end event. Audio is not persisted.
  */
-export function useVoiceInput(lang: Lang) {
+export function useVoiceInput(lang: Lang, onFinal?: (text: string) => void) {
   const [state, setState] = useState<VoiceState>('idle');
   const [partial, setPartial] = useState('');
   const [finalText, setFinalText] = useState('');
   const [error, setError] = useState<VoiceError | null>(null);
   const gotResult = useRef(false);
   const cancelled = useRef(false);
+  const finalCb = useRef(onFinal);
+  useEffect(() => { finalCb.current = onFinal; });
 
   useSpeechRecognitionEvent('start', () => { setState('listening'); gotResult.current = false; cancelled.current = false; });
   useSpeechRecognitionEvent('result', (e) => {
     const text = e.results[0]?.transcript ?? '';
-    if (e.isFinal) { gotResult.current = true; setFinalText(text); setPartial(''); }
+    if (e.isFinal) { gotResult.current = true; setFinalText(text); setPartial(''); if (text.trim()) finalCb.current?.(text); }
     else setPartial(text);
   });
   useSpeechRecognitionEvent('error', (e) => {

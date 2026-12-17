@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
@@ -25,10 +25,10 @@ export interface PickOption { value: string; label: string; sub?: string; icon?:
 export function PickerSheet({ visible, title, options, value, onPick, onClose }: { visible: boolean; title: string; options: PickOption[]; value?: string | null; onPick: (v: string) => void; onClose: () => void }) {
   const { t } = useTranslation();
   const [q, setQ] = useState('');
-  useEffect(() => { if (!visible) setQ(''); }, [visible]);
+  const close = () => { setQ(''); onClose(); };
   const list = q ? options.filter((o) => (o.label + ' ' + (o.sub ?? '')).toLowerCase().includes(q.toLowerCase())) : options;
   return (
-    <Sheet visible={visible} onClose={onClose} title={title}>
+    <Sheet visible={visible} onClose={close} title={title}>
       {options.length > 8 ? (
         <View style={{ paddingHorizontal: space.lg, paddingBottom: space.sm }}>
           <TextInput value={q} onChangeText={setQ} placeholder={t('common.search')} placeholderTextColor={colors.subtle} style={st.search} accessibilityLabel={t('common.search')} />
@@ -44,7 +44,7 @@ export function PickerSheet({ visible, title, options, value, onPick, onClose }:
           return (
             <Pressable
               accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={item.label}
-              onPress={() => { onPick(item.value); onClose(); }}
+              onPress={() => { onPick(item.value); close(); }}
               style={({ pressed }) => [st.opt, pressed && { backgroundColor: colors.sunken }]}
             >
               {item.icon ? <Icon name={item.icon} color={colors.ink2} /> : null}
@@ -69,15 +69,15 @@ export function PromptSheet({ visible, title, label, hint, confirmLabel, tone = 
 }) {
   const { t } = useTranslation();
   const [text, setText] = useState('');
-  useEffect(() => { if (!visible) setText(''); }, [visible]);
+  const close = () => { setText(''); onClose(); };
   return (
-    <Sheet visible={visible} onClose={onClose} title={title}>
+    <Sheet visible={visible} onClose={close} title={title}>
       <View style={{ paddingHorizontal: space.lg, gap: space.md }}>
         {message ? <T v="body" color={colors.ink2}>{message}</T> : null}
         <Field label={label} hint={hint} value={text} onChangeText={setText} maxLength={300} multiline autoFocus inputStyle={{ minHeight: 80, textAlignVertical: 'top', paddingTop: space.sm }} />
         <View style={{ flexDirection: 'row', gap: space.sm }}>
-          <Button label={t('common.cancel')} variant="secondary" onPress={onClose} style={{ flex: 1 }} />
-          <Button label={confirmLabel} variant={tone === 'danger' ? 'danger' : 'primary'} disabled={text.trim().length < 2} loading={busy} onPress={() => onConfirm(text.trim())} style={{ flex: 1 }} />
+          <Button label={t('common.cancel')} variant="secondary" onPress={close} style={{ flex: 1 }} />
+          <Button label={confirmLabel} variant={tone === 'danger' ? 'danger' : 'primary'} disabled={text.trim().length < 2} loading={busy} onPress={() => { const v = text.trim(); setText(''); onConfirm(v); }} style={{ flex: 1 }} />
         </View>
       </View>
     </Sheet>

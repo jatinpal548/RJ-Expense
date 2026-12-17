@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -26,7 +26,7 @@ export function SettleForm({ kind }: { kind: 'return' | 'reimburse' }) {
   const sites = useSites();
   const [recordId] = useState(() => Crypto.randomUUID());
   const [workerId, setWorkerId] = useState<string | null>(params.worker ?? null);
-  const [siteId, setSiteId] = useState<string | null>(null);
+  const [pickedSite, setSiteId] = useState<string | null>(null);
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(todayIST());
   const [method, setMethod] = useState<Method>('cash');
@@ -37,11 +37,11 @@ export function SettleForm({ kind }: { kind: 'return' | 'reimburse' }) {
   const wallets = useWallets(workerId, null);
   const field = kind === 'return' ? 'advance_held' : 'reimbursement_owed';
   const options = useMemo(() => (wallets.data ?? []).filter((w) => w[field] > 0), [wallets.data, field]);
+  const siteId = options.some((o) => o.site_id === pickedSite) ? pickedSite : options.length === 1 ? options[0]!.site_id : null;
   const wallet = options.find((w) => w.site_id === siteId);
   const limit = wallet?.[field] ?? 0;
   const ns = kind === 'return' ? 'returnForm' : 'reimburseForm';
 
-  useEffect(() => { if (options.length === 1) setSiteId(options[0]!.site_id); else if (!options.some((o) => o.site_id === siteId)) setSiteId(null); }, [options]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async () => {
     const paise = parseRupeesToPaise(amount);

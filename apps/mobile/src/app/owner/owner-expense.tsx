@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -38,9 +38,8 @@ export default function OwnerExpense() {
   const [busy, setBusy] = useState(false);
   const [addCat, setAddCat] = useState(false);
   const proofs = useProofs(uid);
-  const draft = useDraft(uid, 'owner-expense', form);
+  const draft = useDraft(uid, 'owner-expense', form, true, (d) => { if (d.amount) { setForm(d); toast(t('expense.draftRestored'), 'info'); } });
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setForm((f) => ({ ...f, [k]: v }));
-  useEffect(() => { if (draft.restored?.amount) { setForm(draft.restored); toast(t('expense.draftRestored'), 'info'); } }, [draft.restored]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async () => {
     const e: Record<string, string> = {};

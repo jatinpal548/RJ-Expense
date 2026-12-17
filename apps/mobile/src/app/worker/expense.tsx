@@ -27,44 +27,56 @@ import { colors, space } from '../../theme/tokens';
 type Funding = 'advance' | 'personal' | 'split';
 interface Draft { amount: string; categoryId: string | null; siteId: string | null; date: string; method: Method; funding: Funding; advancePart: string; note: string; noBill: boolean }
 
+const BLANK: Draft = { amount: '', categoryId: null, siteId: null, date: todayIST(), method: 'cash', funding: 'advance', advancePart: '', note: '', noBill: false };
+
+/** Route: waits for the record being corrected (if any), then mounts the form with initial values. */
 export default function WorkerExpense() {
   const { t } = useTranslation();
   const params = useLocalSearchParams<{ mode?: string; correct?: string }>();
+  const original = useRecord(params.correct);
+  if (params.correct) {
+    const r = original.data;
+    if (!r) return <Screen header={<Header title={t('expense.editTitle')} />}><Loading /></Screen>;
+    return (
+      <ExpenseForm
+        correct={r.id}
+        reviewReason={r.review_reason}
+        initial={{
+          amount: paiseToInput(r.amount_paise), categoryId: r.category_id, siteId: r.site_id, date: r.business_date, method: r.payment_method ?? 'cash',
+          funding: r.personal_paise && r.advance_paise ? 'split' : r.personal_paise ? 'personal' : 'advance',
+          advancePart: r.advance_paise ? paiseToInput(r.advance_paise) : '', note: r.note ?? '', noBill: r.no_bill,
+        }}
+      />
+    );
+  }
+  return <ExpenseForm initial={{ ...BLANK, date: todayIST() }} scan={params.mode === 'scan'} />;
+}
+
+function ExpenseForm({ initial, correct, reviewReason, scan }: { initial: Draft; correct?: string; reviewReason?: string | null; scan?: boolean }) {
+  const { t } = useTranslation();
   const { session } = useAuth();
   const uid = session?.user.id;
   const { online, refresh } = useSync();
   const toast = useToast();
   const cats = useCategoryOptions();
   const ws = useWorkerSites();
-  const original = useRecord(params.correct);
   const [recordId] = useState(() => Crypto.randomUUID());
-  const [form, setForm] = useState<Draft>({ amount: '', categoryId: null, siteId: null, date: todayIST(), method: 'cash', funding: 'advance', advancePart: '', note: '', noBill: false });
+  const [form, setForm] = useState<Draft>(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [scanNote, setScanNote] = useState<string | null>(null);
   const proofs = useProofs(uid);
-  const draft = useDraft(uid, 'worker-expense', form, !params.correct);
+  // unfinished entries are kept on the phone (not for corrections, which start from the server record)
+  const draft = useDraft(uid, 'worker-expense', form, !correct && !scan, (d) => { if (d.amount) { setForm(d); toast(t('expense.draftRestored'), 'info'); } });
   const scanned = useRef(false);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setForm((f) => ({ ...f, [k]: v }));
+  // default to the only active site (derived, not stored)
+  const siteId = form.siteId && ws.sites.some((x) => x.id === form.siteId) ? form.siteId : ws.sites.length === 1 ? ws.sites[0]!.id : form.siteId;
 
-  // restore an unfinished entry
-  useEffect(() => { if (draft.restored?.amount && !params.correct) { setForm(draft.restored); toast(t('expense.draftRestored'), 'info'); } }, [draft.restored]); // eslint-disable-line react-hooks/exhaustive-deps
-  // default to the only active site
-  useEffect(() => { if (!form.siteId && ws.sites.length === 1) set('siteId', ws.sites[0]!.id); }, [ws.sites]); // eslint-disable-line react-hooks/exhaustive-deps
-  // correction: prefill from the rejected / pending original
-  useEffect(() => {
-    const r = original.data;
-    if (!r) return;
-    setForm({
-      amount: paiseToInput(r.amount_paise), categoryId: r.category_id, siteId: r.site_id, date: r.business_date, method: r.payment_method ?? 'cash',
-      funding: r.personal_paise && r.advance_paise ? 'split' : r.personal_paise ? 'personal' : 'advance',
-      advancePart: r.advance_paise ? paiseToInput(r.advance_paise) : '', note: r.note ?? '', noBill: r.no_bill,
-    });
-  }, [original.data]);
   // bill scan entry point
   useEffect(() => {
-    if (params.mode !== 'scan' || scanned.current) return;
+    if (!scan || scanned.current) return;
     scanned.current = true;
     (async () => {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
@@ -81,10 +93,10 @@ export default function WorkerExpense() {
         if (res.date && res.date <= todayIST()) set('date', res.date);
       } catch { setScanNote(t('expense.scanNone')); }
     })();
-  }, [params.mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [scan]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const paise = parseRupeesToPaise(form.amount);
-  const available = ws.available(form.siteId);
+  const available = ws.available(siteId);
   const advancePaise = !paise ? 0 : form.funding === 'advance' ? paise : form.funding === 'personal' ? 0 : Math.min(paise, parseRupeesToPaise(form.advancePart) ?? 0);
   const exceeds = !!paise && advancePaise > Math.max(0, available);
   const split = paise ? suggestSplit(paise, available) : null;
@@ -93,7 +105,7 @@ export default function WorkerExpense() {
     const e: Record<string, string> = {};
     if (!paise) e.amount = t('expense.invalidAmount');
     if (!form.categoryId) e.category = t('expense.required');
-    if (!form.siteId) e.site = t('expense.chooseSite');
+    if (!siteId) e.site = t('expense.chooseSite');
     if (form.date > todayIST()) e.date = t('expense.futureDate');
     if (form.funding === 'split' && paise && (advancePaise <= 0 || advancePaise >= paise)) e.split = t('errors.allocation_mismatch');
     setErrors(e);
@@ -111,9 +123,9 @@ export default function WorkerExpense() {
     }
     setBusy(true); setServerError(null);
     const payload = {
-      id: recordId, site_id: form.siteId!, category_id: form.categoryId!, amount_paise: paise, advance_paise: advancePaise, personal_paise: paise - advancePaise,
+      id: recordId, site_id: siteId!, category_id: form.categoryId!, amount_paise: paise, advance_paise: advancePaise, personal_paise: paise - advancePaise,
       business_date: form.date, payment_method: form.method, note: form.note.trim() || null, no_bill: form.noBill && !proofs.ready.length,
-      supersedes: params.correct ?? null,
+      supersedes: correct ?? null,
     };
     const r = await submitWorkerExpense(uid, payload, proofs.ready, online);
     setBusy(false);
@@ -126,23 +138,21 @@ export default function WorkerExpense() {
     router.back();
   };
 
-  if (params.correct && original.isLoading) return <Screen header={<Header title={t('expense.editTitle')} />}><Loading /></Screen>;
-
   return (
-    <Screen header={<Header title={params.correct ? t('expense.editTitle') : t('expense.title')} />}
+    <Screen header={<Header title={correct ? t('expense.editTitle') : t('expense.title')} />}
       footer={<Button large icon="send" label={busy ? t('expense.submitting') : t('expense.submit')} loading={busy} disabled={proofs.busy} onPress={() => submit()} />}>
       <View style={{ gap: space.lg, paddingTop: space.sm }}>
-        {params.correct && original.data?.review_reason ? <Notice tone="danger" icon="message-alert-outline" text={original.data.review_reason} /> : null}
+        {correct && reviewReason ? <Notice tone="danger" icon="message-alert-outline" text={reviewReason} /> : null}
         {scanNote ? <Notice tone="accent" icon="text-recognition" text={scanNote} /> : null}
-        <AmountField label={t('common.amount')} value={form.amount} onChangeText={(v) => set('amount', v)} error={errors.amount} autoFocus={params.mode !== 'scan' && !params.correct} />
+        <AmountField label={t('common.amount')} value={form.amount} onChangeText={(v) => set('amount', v)} error={errors.amount} autoFocus={!scan && !correct} />
         <View style={{ gap: space.xs }}>
           <T v="label" color={colors.ink2}>{t('common.category')}</T>
           <CategoryGrid large options={cats} value={form.categoryId} onChange={(v) => set('categoryId', v)} />
           {errors.category ? <T v="caption" color={colors.danger}>{errors.category}</T> : null}
         </View>
-        {ws.sites.length > 1 || !form.siteId ? (
+        {ws.sites.length > 1 || !siteId ? (
           ws.sites.length === 0 && !ws.loading ? <Notice tone="warning" text={t('worker.noSite')} /> :
-          <SelectField label={t('common.site')} placeholder={t('expense.chooseSite')} value={form.siteId} error={errors.site}
+          <SelectField label={t('common.site')} placeholder={t('expense.chooseSite')} value={siteId} error={errors.site}
             options={ws.sites.map((s) => ({ value: s.id, label: s.name, icon: 'map-marker-outline' }))} onChange={(v) => set('siteId', v)} />
         ) : <T v="label" color={colors.muted}>{t('worker.currentSite', { site: ws.sites[0]?.name ?? '' })}</T>}
         <DateField label={t('common.date')} value={form.date} onChange={(v) => set('date', v)} />

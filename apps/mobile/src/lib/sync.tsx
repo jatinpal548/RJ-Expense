@@ -53,8 +53,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
 
   // recover + initial load for this account
   useEffect(() => {
-    if (!uid) { setItems([]); return; }
-    recoverInterrupted(uid).then(refresh);
+    if (uid) recoverInterrupted(uid).then(refresh);
   }, [uid, refresh]);
 
   // send whenever we come online or the app returns to the foreground
@@ -76,7 +75,8 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     return () => { supabase.removeChannel(ch); };
   }, [uid, profile]);
 
-  return <Ctx.Provider value={{ online, items, syncing, syncNow, refresh }}>{children}</Ctx.Provider>;
+  const visible = uid ? items.filter((i) => i.user_id === uid) : [];
+  return <Ctx.Provider value={{ online, items: visible, syncing, syncNow, refresh }}>{children}</Ctx.Provider>;
 }
 
 export function useSync(): SyncState {

@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useAssignments, useSites } from '../../../lib/queries';
 import { Header, Screen, Empty, ErrorState, Loading } from '../../../components/layout';
-import { Button, Divider, Icon, ListRow, Segmented, T } from '../../../components/ui';
+import { Button, Divider, Icon, ListRow, Segmented } from '../../../components/ui';
 import { colors, space } from '../../../theme/tokens';
 
 export default function SitesTab() {
