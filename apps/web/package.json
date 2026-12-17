@@ -1,0 +1,42 @@
+{
+  "name": "@rjps/web",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "predev": "node scripts/copy-assets.mjs",
+    "dev": "next dev -p 3000",
+    "prebuild": "node scripts/copy-assets.mjs",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@tailwindcss/turbopack": "^4.3.3",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/hin": "^1.0.0",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^10.17.0",
+    "eslint-config-next": "^16.5.2",
+    "tailwindcss": "^4.3.3",
+    "typescript": "~5.9.3"
+  },
+  "dependencies": {
+    "next": "16.5.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "@supabase/supabase-js": "2.120.1",
+    "dexie": "4.4.7",
+    "lucide-react": "1.93.0",
+    "tesseract.js": "^7.0.0",
+    "fflate": "0.8.4",
+    "clsx": "2.1.1",
+    "@rjps/shared": "*",
+    "@rjps/translations": "*",
+    "dexie-react-hooks": "4.4.0"
+  }
+}

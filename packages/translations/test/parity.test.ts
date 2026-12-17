@@ -29,7 +29,7 @@ describe('translations', () => {
     }
   });
   it('every t() key used in the apps exists', () => {
-    const roots = [join(__dirname, '../../../apps/mobile/src'), join(__dirname, '../../../apps/mobile/app')];
+    const roots = ['apps/mobile/src', 'apps/web/app', 'apps/web/components', 'apps/web/lib'].map((r) => join(__dirname, '../../..', r));
     const files: string[] = [];
     const walk = (d: string) => {
       let entries: string[] = [];

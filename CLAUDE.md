@@ -2,7 +2,9 @@
 
 ## 1. Mission and execution instructions
 
-Act as a senior product designer, Android engineer, React Native architect, backend engineer, database specialist, security engineer and QA engineer. Build a complete, polished, working Android expense-management application for **RJ Power Solutions**, with a small private developer web console.
+Act as a senior product designer, Android engineer, React Native architect, backend engineer, database specialist, security engineer and QA engineer. Build a complete, polished, working expense-management **Progressive Web App** for **RJ Power Solutions** (installable on Android from Chrome, runs in any modern browser), with a small private developer web console.
+
+> **Architecture change (Dec 2026):** the native React Native/Expo app is frozen (`apps/mobile`, tag `pre-pwa-migration`). All new product work happens in the Next.js PWA `apps/web`, following the proven stack of the DeadlineIQ project. Do not resume Gradle/APK work unless explicitly asked.
 
 This is a real application for an electrical contracting business, not a college demo, a landing page, a PWA, or a collection of mock screens. The owner manages multiple concurrent project sites and sends money to staff for food, travel, accommodation, materials and other site expenses. The application must make every rupee traceable without making daily expense entry difficult for workers.
 
@@ -20,7 +22,7 @@ This is a real application for an electrical contracting business, not a college
 ## 2. Fixed product scope
 
 **Product name:** RJ Power Solutions — Expense Manager  
-**Platform:** Native Android application built with React Native; a separate lightweight developer web console.  
+**Platform:** Next.js Progressive Web App (mobile-first, installable, standalone on Android); a separate lightweight developer web console.  
 **Currency:** INR (₹), Indian number formatting.  
 **Business timezone:** Asia/Kolkata; store timestamps in UTC.  
 **Languages at launch:** Hindi and English for the full Android interface; Hindi, English and Hinglish speech input.  
@@ -51,27 +53,30 @@ Use a small TypeScript workspace/monorepo unless the existing repo has a sensibl
 
 | Layer | Preferred implementation |
 |---|---|
-| Android | React Native + Expo, Expo Router, custom development build for native modules |
-| UI | Native React Native components, StyleSheet/design tokens, restrained Reanimated transitions where useful |
-| Data and forms | TanStack Query, React Hook Form + Zod or equivalent lightweight tools |
-| Local persistence | Expo SQLite for drafts and durable sync queue; SecureStore for supported session secrets |
+| App | Next.js 16 (App Router) + React 19 + TypeScript, deployable on Vercel |
+| UI | Tailwind CSS 4 design tokens, lucide-react icons, CSS transitions honouring reduced motion |
+| PWA | `app/manifest.ts`, hand-written `public/sw.js` (static + network-first pages, never caches API data), maskable icons |
+| Data and forms | supabase-js in the browser (RLS-enforced), small in-house query cache, Zod schemas from `packages/shared` |
+| Local persistence | IndexedDB via Dexie for drafts and the durable offline queue (including proof blobs); session in localStorage |
 | Backend | Supabase Auth, PostgreSQL, Storage, server functions/RPCs, targeted Realtime |
 | Localization | i18next/react-i18next with complete `hi` and `en` dictionaries |
-| OCR | Evaluate Android on-device Google ML Kit text recognition, including Devanagari model if supported |
-| Speech input | Evaluate native Android SpeechRecognizer integration; optional secure server speech provider only if needed |
-| Speech output | Expo Speech or supported native Android TTS |
-| Reports | Generate PDF and XLSX with compatible maintained libraries; native Android sharing |
+| OCR | Tesseract.js (WebAssembly) with self-hosted `eng` + `hin` models under `/vendor/tesseract` — on device, no CDN |
+| Speech input | Web Speech API (`SpeechRecognition`, hi-IN / en-IN; Chrome uses Google's service, needs internet) with typed fallback |
+| Speech output | Web Speech Synthesis (`speechSynthesis`) with Hindi voice when installed |
+| Reports | XLSX written directly (fflate) and shared via Web Share/download; PDF via printable report page (browser "Save as PDF") |
 | Developer console | React + Vite + TypeScript, minimal responsive UI |
-| Android packaging | EAS Build or documented local Gradle Android release build |
+| Testing | Vitest (shared logic), Node backend integration tests, Playwright E2E on a Pixel 7 profile against the production build |
+| Hosting | Vercel (HTTPS is required for camera, microphone and install) |
 
-This stack is a starting decision, not an instruction to install unverified packages. Validate native module compatibility, config plugins, Android SDK requirements, architecture support, permissions and release builds. Expo Go alone is not an acceptable target for native OCR/STT. Prefer a custom dev client early. Keep dependency count and operational complexity low.
+This stack is a starting decision, not an instruction to install unverified packages. Validate browser support on Android Chrome (speech, camera via `<input capture>`, Web Share, install prompt) and always provide manual fallbacks. Keep dependency count and operational complexity low.
 
 Suggested layout:
 
 ```text
 RJ-Power-Solutions/
   apps/
-    mobile/                 # Android, role-based routes
+    web/                    # Next.js PWA (owner + worker) — active
+    mobile/                 # React Native app — frozen, kept for reference
     developer-panel/        # private technical web console
   packages/
     shared/                 # validated domain types, money logic, schemas
@@ -290,8 +295,8 @@ Do not mark a step complete just because a button exists. Verify persistence, pe
 
 ## 14. Required final deliverables
 
-- Complete React Native Android app source code and private developer web console source.
-- Installable Android APK (and release AAB if build credentials/toolchain allow), with clear labels identifying debug, preview or signed release status. Use a stable package ID such as `com.rjpowersolutions.expensemanager` unless an existing official ID is present; verify ownership before Play publishing.
+- Complete Next.js PWA source (`apps/web`) and private developer web console source.
+- A Vercel-deployable production build; installable from Android Chrome (Add to Home screen / Install app). The frozen native APK remains in `artifacts/` for reference only.
 - Supabase migrations, secure policies, server functions, synthetic seed and local setup instructions; do not embed live credentials.
 - `README.md`: exact prerequisites, environment setup, database deployment, native development/build commands, developer panel commands, provisioning first owner and test users, and release steps. Provide development-only demo credentials only when actually configured; never hardcode real production passwords.
 - `docs/API_DECISIONS.md`, brief architecture/security notes, accounting rules, and test results with pass/fail/not-run evidence. Include actual Android screenshots and artifact paths where available.

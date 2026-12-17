@@ -1,0 +1,7 @@
+.next/
+next-env.d.ts
+public/vendor/
+test-results/
+playwright-report/
+.env.local
+*.tsbuildinfo
