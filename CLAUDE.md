@@ -226,6 +226,13 @@ Migration `20261218000008_api_role_grants.sql` grants exactly the privileges the
 before/after privilege diff); `anon` gets nothing, RLS unchanged. `supabase/setup.sql` is regenerated from the
 migrations by `node scripts/dev/build-setup-sql.mjs` — keep adding SQL as new migrations, then regenerate.
 
+Edge Functions CORS: the token is the security boundary (no cookies), so localhost/127.0.0.1/LAN origins on any port
+are always accepted and `ALLOWED_ORIGINS` is optional (only needed to restrict deployed origins). The developer panel
+is pinned to http://127.0.0.1:5173 (`strictPort`, dev and preview) — if 5173 is busy it fails instead of drifting.
+`admin-users` validates sites, reuses an Auth user left without a profile by an interrupted attempt, logs the real cause
+(`console.error`, visible in Dashboard → Edge Functions → Logs) and returns specific codes the PWA translates
+(`service_unreachable`, `unauthorized`, `create_failed`, `update_failed`, `invalid_site`, `required`, …).
+
 Dev-only tooling lives in `scripts/dev/` (`seed-dev`, `backend-tests`, `migrate-mobile-login`, `build-setup-sql`);
 seed, backend tests and Playwright refuse non-local backends. Never reset the local DB (it is the dev backup).
 Later (not yet): Vercel deployment; then set Auth Site URL (and optionally `ALLOWED_ORIGINS`) to the real URLs.

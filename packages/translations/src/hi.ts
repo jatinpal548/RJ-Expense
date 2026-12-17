@@ -455,6 +455,12 @@ export const hi: Dictionary = {
     upload_failed: 'File upload nahi hui. Dobara try karein (दोबारा ट्राई करें)',
     network: 'Internet nahi hai (इंटरनेट नहीं है)',
     unknown: 'Kuch gadbad hui. Dobara try karein (दोबारा ट्राई करें)',
+    service_unreachable: 'Account service se connect nahi hua. Internet check karke dobara try karein (दोबारा ट्राई करें)',
+    unauthorized: 'Session khatam ho gaya. Dobara Login karein (दोबारा लॉगिन करें)',
+    create_failed: 'Account nahi ban paya. Dobara try karein; phir bhi na bane to support se baat karein (सपोर्ट से बात करें)',
+    update_failed: 'Badlav save nahi hua. Dobara try karein (दोबारा ट्राई करें)',
+    invalid_site: 'Chuni hui koi site archive ho gayi hai ya maujood nahi. Refresh karke dobara chunein (दोबारा चुनें)',
+    required: 'Sabhi zaroori jagah bharein (सभी ज़रूरी जगह भरें)',
   },
   share: {
     title: 'Share Kiya Screenshot (शेयर किया स्क्रीनशॉट)',

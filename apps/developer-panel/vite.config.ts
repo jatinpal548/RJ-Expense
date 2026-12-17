@@ -14,6 +14,7 @@ const csp = (supabaseUrl: string): Plugin => ({
 
 export default defineConfig(({ mode }) => ({
   plugins: [react(), csp(loadEnv(mode, process.cwd(), '').VITE_SUPABASE_URL ?? '')],
-  server: { host: '127.0.0.1' },
+  server: { host: '127.0.0.1', port: 5173, strictPort: true },
+  preview: { host: '127.0.0.1', port: 5173, strictPort: true },
   build: { sourcemap: false },
 }));

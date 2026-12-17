@@ -448,6 +448,12 @@ export const en = {
     upload_failed: 'File upload failed. Try again.',
     network: 'No internet connection.',
     unknown: 'Something went wrong. Please try again.',
+    service_unreachable: 'Could not reach the account service. Check the internet connection and try again.',
+    unauthorized: 'Your session has ended. Please sign in again.',
+    create_failed: 'The account could not be created. Please try again; if it keeps failing, contact support.',
+    update_failed: 'The change could not be saved. Please try again.',
+    invalid_site: 'One of the selected sites is archived or no longer exists. Refresh and choose again.',
+    required: 'Please fill in all required fields.',
   },
   share: {
     title: 'Shared screenshot',

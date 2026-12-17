@@ -321,6 +321,6 @@ function Panel({ title, children, action }: { title: string; children: React.Rea
 }
 const Kv = ({ k, v }: { k: string; v: React.ReactNode }) => <div className="kv"><span>{k}</span><span>{v}</span></div>;
 function ErrorBox({ error, onRetry }: { error: string; onRetry: () => void }) {
-  const msg = error === 'forbidden' ? 'This identity is not an allowlisted developer.' : error === 'mfa_required' ? 'Second factor required. Sign out and in again.' : `Request failed (${error}).`;
+  const msg = error === 'forbidden' ? 'This identity is not an allowlisted developer.' : error === 'mfa_required' ? 'Second factor required. Sign out and in again.' : /Failed to send a request|fetch/i.test(error) ? 'Cannot reach the dev-console function (network, or the function is not deployed). Check the connection and the Supabase dashboard → Edge Functions.' : error === 'unauthorized' ? 'Session ended. Sign out and sign in again.' : `Request failed (${error}).`;
   return <Panel title="Unavailable"><p className="error">{msg}</p><button onClick={onRetry}>Retry</button></Panel>;
 }

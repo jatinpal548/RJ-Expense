@@ -217,8 +217,10 @@ export const setMyLanguage = async (lang: 'hi' | 'en') => { await sb().rpc('set_
 async function adminUsers(body: Record<string, unknown>) {
   const { data, error } = await sb().functions.invoke('admin-users', { body });
   if (error) {
-    let code = 'unknown';
-    try { const ctx = (error as { context?: Response }).context; if (ctx) code = ((await ctx.json()) as { error?: string }).error ?? code; } catch { /* ignore */ }
+    const ctx = (error as { context?: unknown }).context;
+    let code = ctx instanceof Response ? 'unknown' : 'service_unreachable'; // no HTTP response = blocked or offline
+    if (ctx instanceof Response) { try { code = ((await ctx.json()) as { error?: string }).error ?? `http_${ctx.status}`; } catch { /* non-JSON */ } }
+    if (code !== 'service_unreachable') console.warn('admin-users:', code);
     throw new Error(code);
   }
   return data as Record<string, unknown>;
