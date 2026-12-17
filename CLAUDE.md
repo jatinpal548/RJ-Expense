@@ -264,7 +264,9 @@ npm run dev -w apps/developer-panel           # developer panel
 
 ## 11. Known limitations
 
-- Production: hosted project `wxjetymazrymzzgiduvg` (client-owned). Vercel deployment not done yet.
+- Production: hosted project `wxjetymazrymzzgiduvg` (client-owned). Test data removed on 2026-12-18 with
+  `scripts/prod-cleanup.mjs` + `supabase/admin/production-reset.sql` (backup in `%USERPROFILE%\RJPS-backups`); owner
+  dashboard shows ₹0. Vercel deployment not done yet.
 - Supabase free plan has no managed backups (see `docs/HANDOVER.md`). Free plan allows 2 active projects per org.
 - Chrome speech recognition sends audio to Google's service and needs internet (on-device only where the language
   pack is installed); Firefox has no SpeechRecognition (mic shows 'not available', typing still works).
