@@ -74,7 +74,7 @@ with your own money. Entries made offline are sent automatically later.
 ## 6. Outstanding configuration (needs the business / developer)
 
 - [ ] Create a Supabase project, apply migrations, deploy both functions, set secrets (README §7).
-- [ ] Create the owner (`scripts/create-owner.mjs`) and developer identity (`scripts/create-developer.mjs`).
+- [ ] Create the owner and developer identity: `node scripts/setup-accounts.mjs` (CLAUDE.md 9a).
 - [ ] Rebuild the APK with the production `EXPO_PUBLIC_SUPABASE_URL` / anon key (the provided preview APK points at
       a local development server and will not reach a backend on a real phone outside this PC's network).
 - [ ] Generate and safely store a release keystore; build a signed AAB for Play.

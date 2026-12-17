@@ -7,8 +7,8 @@
 import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
-import { adminFromEnv, randomPassword } from './_env.mjs';
-import { authEmailForMobile } from './_mobile.mjs';
+import { adminFromEnv, randomPassword } from '../_env.mjs';
+import { authEmailForMobile } from '../_mobile.mjs';
 
 const { url, anon, admin } = adminFromEnv();
 if (!/127\.0\.0\.1|localhost/.test(url) && !process.argv.includes('--force-remote')) {
@@ -85,5 +85,5 @@ if (!count) {
   creds.accounts.push({ role: 'developer', email, password });
 }
 
-writeFileSync(new URL('../supabase/dev-credentials.local.json', import.meta.url), JSON.stringify(creds, null, 2));
+writeFileSync(new URL('../../supabase/dev-credentials.local.json', import.meta.url), JSON.stringify(creds, null, 2));
 console.log('Synthetic development data ready. Credentials written to supabase/dev-credentials.local.json');

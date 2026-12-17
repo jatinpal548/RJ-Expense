@@ -8,7 +8,9 @@ const allowedOrigins = (Deno.env.get('ALLOWED_ORIGINS') ?? '').split(',').map((s
 
 export function cors(req: Request): Record<string, string> {
   const origin = req.headers.get('origin') ?? '';
-  const allow = allowedOrigins.includes(origin) ? origin : allowedOrigins[0] ?? '';
+  // ALLOWED_ORIGINS is optional. Calls are authorised by the bearer token (no cookies), so CORS is not the security
+  // boundary; when the secret is set, only those origins are allowed.
+  const allow = allowedOrigins.length === 0 ? origin || '*' : allowedOrigins.includes(origin) ? origin : allowedOrigins[0];
   return {
     'Access-Control-Allow-Origin': allow,
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',

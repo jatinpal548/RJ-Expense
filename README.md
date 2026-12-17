@@ -43,7 +43,7 @@ npm install
 ```powershell
 npx supabase start -x studio,imgproxy,logflare,vector,supavisor,mailpit
 npx supabase functions serve --env-file supabase/functions/.env --no-verify-jwt
-node scripts/seed-dev.mjs
+node scripts/dev/seed-dev.mjs
 ```
 
 - Ports are `5532x` (API `http://127.0.0.1:55321`) so they don't collide with other local Supabase projects.
@@ -104,8 +104,7 @@ Sign in with an allowlisted developer identity; the first sign-in enrols an auth
 
 ```powershell
 $env:SUPABASE_URL="https://<ref>.supabase.co"; $env:SUPABASE_SERVICE_ROLE_KEY="<service role key>"
-node scripts/create-owner.mjs --username owner --name "Owner Name"
-node scripts/create-developer.mjs --email you@yourdomain.com
+node scripts/setup-accounts.mjs   # production: see CLAUDE.md section 9a
 ```
 
 Both print a one-time temporary password. Workers are created **only by the owner inside the app**

@@ -47,8 +47,7 @@ strict CSP and Permissions-Policy in `next.config.ts`.
 - Identity: `profiles.login_phone` (unique, E.164 `+91XXXXXXXXXX`, normalised by `normalizeIndianMobile` in
   `packages/shared/src/schemas.ts`). The Supabase Auth email is derived server-side as `<digits>@phone.rjps.invalid`
   (no mailbox, no lookup, no SMS/OTP). User ids, assignments and records never change.
-- Owner: created only by `node scripts/create-owner.mjs --mobile … --name …` (temporary password, must change at
-  first login). No public registration (`enable_signup=false`). Recovery: developer console → Accounts → Reset
+- Owner: created only by `node scripts/setup-accounts.mjs` (temporary password, must change at first login). No public registration (`enable_signup=false`). Recovery: developer console → Accounts → Reset
   password (reason required, audited, MFA-protected) gives a temporary password and ends existing sessions.
 - Workers: owner creates them in Workers → Add worker (name, unique mobile, sites, generated temporary password) via
   the `admin-users` Edge Function; credentials are shared with the Android share sheet (shown once, never stored or
@@ -58,7 +57,7 @@ strict CSP and Permissions-Policy in `next.config.ts`.
   with letters and digits). Reset and deactivation revoke sessions (`public.admin_revoke_sessions`, service role only);
   deactivation also bans sign-in. Sessions otherwise persist (refresh tokens in localStorage).
 - Owner/worker identities can never use the developer console (allowlist + no business profile + MFA).
-- Migrating old username accounts: `node scripts/migrate-mobile-login.mjs --map username=mobile,…` (keeps id,
+- Migrating old username accounts: `node scripts/dev/migrate-mobile-login.mjs --map username=mobile,…` (keeps id,
   password, history; only numbers you supply). Production: also set Auth password requirements to letters+digits.
 
 ## 3. Branding
@@ -153,7 +152,7 @@ Decisions are recorded in `docs/API_DECISIONS.md`.
 ## 9. Handover — current status (2026-12-17)
 
 ### Verified by automated tests (latest run)
-- Backend: **55/55** (`node scripts/backend-tests.mjs`) — accounting example, simplified rules (expenses without any
+- Backend: **55/55** (`node scripts/dev/backend-tests.mjs`) — accounting example, simplified rules (expenses without any
   prior payment, approval without balance limits, payment reversal after expenses), worker/date summaries, RLS
   isolation, storage path guessing, idempotency, concurrent approvals, deactivation. The script now signs in with the
   seeded owner password from `supabase/dev-credentials.local.json` instead of resetting it.
@@ -198,37 +197,38 @@ Decisions are recorded in `docs/API_DECISIONS.md`.
 - Real speech recognition quality for Hindi, English and mixed Hinglish (only a simulated engine was tested —
   do not claim reliable Hinglish support until tested on devices), Hindi bill OCR, camera capture, PDF printing.
 
-## 9a. Production setup (hosted Supabase, clean database) — runbook
+## 9a. Production setup (hosted Supabase, clean database) — 5 steps
 
-The hosted database starts clean: migrations create only the schema, RLS, RPCs, the 9 system categories and the
-private `proofs` bucket. **Never** run `scripts/seed-dev.mjs`, `scripts/backend-tests.mjs` or Playwright against it
-(all three refuse non-local URLs). The local stack keeps its development data as a backup — never reset it.
+Only two values go in the apps: **Project URL** and **publishable/anon key**. The **secret key** is used once, typed
+hidden into the account script, and never stored. Edge Function secrets are optional (`ALLOWED_ORIGINS` restricts CORS
+if set; `DEV_REQUIRE_MFA` defaults to on); `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` are provided to functions by Supabase.
 
-1. Supabase dashboard → new project on the **Free** plan (free orgs allow 2 active projects; use a new free
-   organization or pause one — never modify other projects). Region: Mumbai (ap-south-1). Save the DB password.
-2. Project Settings → API: copy Project URL, **publishable/anon** key (public) and **secret/service_role** key
-   (private; never in frontend, chat, git).
-3. `npx supabase login` (once) → `npx supabase link --project-ref <ref>`.
-4. `npx supabase db push` — applies the 7 migrations in `supabase/migrations` (no seed).
-5. Authentication settings: Email provider **on**; "Allow new users to sign up" **off**; minimum password length 8,
-   password requirements "letters and digits"; MFA TOTP **on**; Site URL `http://localhost:3000` until deployment.
-6. `npx supabase secrets set ALLOWED_ORIGINS=http://localhost:3000,http://localhost:5173 DEV_REQUIRE_MFA=true`
-   (add the Vercel URLs later). `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` are provided to functions automatically.
-7. `npx supabase functions deploy admin-users --no-verify-jwt` and `… deploy dev-console --no-verify-jwt`
-   (both verify the caller's token themselves; works with legacy and new JWT signing keys).
-8. Env files (gitignored): `apps/web/.env.production.local` with `NEXT_PUBLIC_SUPABASE_URL`/`NEXT_PUBLIC_SUPABASE_ANON_KEY`;
-   `apps/developer-panel/.env.production.local` with `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY`. `next dev` keeps
-   using `.env.local` (local stack); `next build`/`start` and `vite build`/`preview` use the production files.
-9. In one PowerShell session: `$env:SUPABASE_URL=…; $env:SUPABASE_SERVICE_ROLE_KEY=…` then
-   `node scripts/create-owner.mjs --mobile <owner mobile> --name "<name>"` (prints a one-time temporary password) and
-   `node scripts/create-developer.mjs --email <developer email>`; then `node scripts/verify-hosted.mjs`
-   (expects 1 owner, 1 developer, 9 categories, everything else 0, bucket private, signup disabled); then
-   `Remove-Item Env:SUPABASE_SERVICE_ROLE_KEY`.
-10. Run against hosted on localhost: stop `next dev`; `npm run build -w apps/web` + `npm run start -w apps/web`
-    (http://localhost:3000); `npm run build -w apps/developer-panel` + `npm run preview -w apps/developer-panel`
-    (http://localhost:5173). Owner signs in with mobile + temporary password → sets own password → creates sites and
-    workers. Developer signs in to the console and enrols TOTP.
-11. Later (not yet): Vercel deployment for both apps, add their URLs to `ALLOWED_ORIGINS` and Auth Site URL.
+1. **Project** — Supabase dashboard, Free plan, region Mumbai. Auth settings: "Allow new users to sign up" **off**, Email
+   provider **on** (confirm email off), min password 8 + letters and digits, TOTP MFA **on**, Site URL = app URL.
+2. **Database** — SQL Editor → paste `supabase/setup.sql` → Run (all migrations in one transaction: tables, functions,
+   RLS, API grants, private `proofs` bucket, 9 categories; no users or data; refuses to run twice).
+   Alternative with the CLI: `npx supabase link --project-ref <ref>` + `npx supabase db push --remote`.
+   Functions: `npx supabase functions deploy admin-users --no-verify-jwt` and `… dev-console --no-verify-jwt`.
+3. **Env files** (gitignored): `apps/web/.env.production.local` → `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`;
+   `apps/developer-panel/.env.production.local` → `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. (`next dev` keeps
+   using `.env.local` = local stack; `next build/start` and `vite build/preview` use the production files.)
+4. **Accounts** — `node scripts/setup-accounts.mjs`: reads the URL from the web env file, asks for the secret key
+   (hidden), owner mobile + name and developer email, prints both temporary passwords once, then checks the database
+   (9 categories, one owner, one developer, zero records/proofs, private bucket, sign-up off). Re-runnable; `--check`
+   is read-only.
+5. **Run** — `npm run build -w apps/web` + `npm run start -w apps/web` (http://localhost:3000);
+   `npm run build -w apps/developer-panel` + `npm run preview -w apps/developer-panel` (http://localhost:5173).
+   Owner signs in → sets own password → creates sites and workers. Developer signs in → enrols TOTP.
+
+Hosted permission fix: new Supabase projects no longer give the API roles (`service_role`, `authenticated`) default
+privileges on new tables (the local CLI stack still does, which hid it) → "permission denied for table profiles".
+Migration `20261218000008_api_role_grants.sql` grants exactly the privileges the local stack had (verified by a
+before/after privilege diff); `anon` gets nothing, RLS unchanged. `supabase/setup.sql` is regenerated from the
+migrations by `node scripts/dev/build-setup-sql.mjs` — keep adding SQL as new migrations, then regenerate.
+
+Dev-only tooling lives in `scripts/dev/` (`seed-dev`, `backend-tests`, `migrate-mobile-login`, `build-setup-sql`);
+seed, backend tests and Playwright refuse non-local backends. Never reset the local DB (it is the dev backup).
+Later (not yet): Vercel deployment; then set Auth Site URL (and optionally `ALLOWED_ORIGINS`) to the real URLs.
 
 ## 10. Local startup (Windows)
 
@@ -249,12 +249,12 @@ npm run dev -w apps/developer-panel           # developer panel
 - Local test accounts (synthetic, sign in with mobile): owner `9000000001`, workers `9000000002`, `9000000003`;
   developer `developer@example.com` (console). Passwords in `supabase/dev-credentials.local.json` (gitignored).
   Test runs also created extra workers with random 9xxxxxxxxx numbers.
-- Re-seed only on an empty DB: `node scripts/seed-dev.mjs`. Tests: `npm test`, `npm run test:backend`, `npm run test:e2e`.
+- Re-seed only on an empty DB: `node scripts/dev/seed-dev.mjs`. Tests: `npm test`, `npm run test:backend`, `npm run test:e2e`.
 
 ## 11. Known limitations
 
-- Production not configured: hosted Supabase project, Vercel deployment, `ALLOWED_ORIGINS`, real owner/developer
-  accounts (`scripts/create-owner.mjs`, `scripts/create-developer.mjs`) — to be done manually by the owner.
+- Production: hosted project `wxjetymazrymzzgiduvg` (client-owned) has migrations 1–7 + functions; needs migration 08,
+  env files and `scripts/setup-accounts.mjs`. Vercel deployment not done.
 - Supabase free plan has no managed backups (see `docs/HANDOVER.md`). Free plan allows 2 active projects per org.
 - Chrome speech recognition sends audio to Google's service and needs internet (on-device only where the language
   pack is installed); Firefox has no SpeechRecognition (mic shows 'not available', typing still works).

@@ -3,7 +3,7 @@
  * Backend integration tests against a running Supabase stack (local by default).
  * Exercises the real Auth, PostgREST, RLS, RPCs, Storage policies and Edge Functions.
  *
- *   SUPABASE_URL=http://127.0.0.1:55321 SUPABASE_ANON_KEY=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/backend-tests.mjs
+ *   SUPABASE_URL=http://127.0.0.1:55321 SUPABASE_ANON_KEY=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/dev/backend-tests.mjs
  *
  * Creates uniquely-named synthetic users/sites per run; never touches real data.
  */
@@ -71,10 +71,10 @@ const existingOwner = unwrap(await admin.from('profiles').select('id, username, 
 let ownerPassword = 'Test-pass-1234';
 if (existingOwner) {
   ownerUser = existingOwner.login_phone;
-  if (!ownerUser) throw new Error('owner has no login mobile yet: run scripts/migrate-mobile-login.mjs first');
+  if (!ownerUser) throw new Error('owner has no login mobile yet: run scripts/dev/migrate-mobile-login.mjs first');
   // reuse the seeded dev password instead of overwriting it; reset only if none is recorded
   let seeded = null;
-  try { seeded = JSON.parse(fs.readFileSync(new URL('../supabase/dev-credentials.local.json', import.meta.url), 'utf8')).accounts.find((a) => a.mobile === ownerUser)?.password; } catch {}
+  try { seeded = JSON.parse(fs.readFileSync(new URL('../../supabase/dev-credentials.local.json', import.meta.url), 'utf8')).accounts.find((a) => a.mobile === ownerUser)?.password; } catch {}
   if (seeded) ownerPassword = seeded;
   else unwrap(await admin.auth.admin.updateUserById(existingOwner.id, { password: ownerPassword }));
 } else {

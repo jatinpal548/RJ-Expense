@@ -12,7 +12,7 @@ if (!/127\.0\.0\.1|localhost|192\.168\./.test(apiUrl)) throw new Error(`E2E test
 const creds: Cred[] = JSON.parse(readFileSync(join(__dirname, '../../../../supabase/dev-credentials.local.json'), 'utf8')).accounts;
 export const cred = (username: string) => {
   const c = creds.find((x) => x.username === username);
-  if (!c) throw new Error(`missing dev credential ${username}; run node scripts/seed-dev.mjs`);
+  if (!c) throw new Error(`missing dev credential ${username}; run node scripts/dev/seed-dev.mjs`);
   return c;
 };
 

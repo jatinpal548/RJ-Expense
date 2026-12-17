@@ -10,7 +10,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
-    "test:backend": "node scripts/backend-tests.mjs",
+    "test:backend": "node scripts/dev/backend-tests.mjs",
     "db:start": "npx supabase start",
     "db:reset": "npx supabase db reset",
     "mobile": "npm run start -w apps/mobile",
