@@ -198,6 +198,38 @@ Decisions are recorded in `docs/API_DECISIONS.md`.
 - Real speech recognition quality for Hindi, English and mixed Hinglish (only a simulated engine was tested —
   do not claim reliable Hinglish support until tested on devices), Hindi bill OCR, camera capture, PDF printing.
 
+## 9a. Production setup (hosted Supabase, clean database) — runbook
+
+The hosted database starts clean: migrations create only the schema, RLS, RPCs, the 9 system categories and the
+private `proofs` bucket. **Never** run `scripts/seed-dev.mjs`, `scripts/backend-tests.mjs` or Playwright against it
+(all three refuse non-local URLs). The local stack keeps its development data as a backup — never reset it.
+
+1. Supabase dashboard → new project on the **Free** plan (free orgs allow 2 active projects; use a new free
+   organization or pause one — never modify other projects). Region: Mumbai (ap-south-1). Save the DB password.
+2. Project Settings → API: copy Project URL, **publishable/anon** key (public) and **secret/service_role** key
+   (private; never in frontend, chat, git).
+3. `npx supabase login` (once) → `npx supabase link --project-ref <ref>`.
+4. `npx supabase db push` — applies the 7 migrations in `supabase/migrations` (no seed).
+5. Authentication settings: Email provider **on**; "Allow new users to sign up" **off**; minimum password length 8,
+   password requirements "letters and digits"; MFA TOTP **on**; Site URL `http://localhost:3000` until deployment.
+6. `npx supabase secrets set ALLOWED_ORIGINS=http://localhost:3000,http://localhost:5173 DEV_REQUIRE_MFA=true`
+   (add the Vercel URLs later). `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` are provided to functions automatically.
+7. `npx supabase functions deploy admin-users --no-verify-jwt` and `… deploy dev-console --no-verify-jwt`
+   (both verify the caller's token themselves; works with legacy and new JWT signing keys).
+8. Env files (gitignored): `apps/web/.env.production.local` with `NEXT_PUBLIC_SUPABASE_URL`/`NEXT_PUBLIC_SUPABASE_ANON_KEY`;
+   `apps/developer-panel/.env.production.local` with `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY`. `next dev` keeps
+   using `.env.local` (local stack); `next build`/`start` and `vite build`/`preview` use the production files.
+9. In one PowerShell session: `$env:SUPABASE_URL=…; $env:SUPABASE_SERVICE_ROLE_KEY=…` then
+   `node scripts/create-owner.mjs --mobile <owner mobile> --name "<name>"` (prints a one-time temporary password) and
+   `node scripts/create-developer.mjs --email <developer email>`; then `node scripts/verify-hosted.mjs`
+   (expects 1 owner, 1 developer, 9 categories, everything else 0, bucket private, signup disabled); then
+   `Remove-Item Env:SUPABASE_SERVICE_ROLE_KEY`.
+10. Run against hosted on localhost: stop `next dev`; `npm run build -w apps/web` + `npm run start -w apps/web`
+    (http://localhost:3000); `npm run build -w apps/developer-panel` + `npm run preview -w apps/developer-panel`
+    (http://localhost:5173). Owner signs in with mobile + temporary password → sets own password → creates sites and
+    workers. Developer signs in to the console and enrols TOTP.
+11. Later (not yet): Vercel deployment for both apps, add their URLs to `ALLOWED_ORIGINS` and Auth Site URL.
+
 ## 10. Local startup (Windows)
 
 Prerequisite: Docker Desktop running. From `E:\RJ Power Solutions`:
