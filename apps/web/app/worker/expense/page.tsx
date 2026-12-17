@@ -55,7 +55,7 @@ function ExpenseForm({ initial, correct, reviewReason, scan, shared }: { initial
       if (s.file) proofs.add(s.file);
       setScanNote(t('expense.scanReading'));
       try {
-        const res = s.file?.type.startsWith('image/') ? await readPaymentScreenshot(s.file) : s.lines.length ? parsePaymentScreenshot(s.lines.map((text) => ({ text }))) : null;
+        const res = s.file?.type.startsWith('image/') ? await readPaymentScreenshot(s.file, (p) => setScanNote(`${t('expense.scanReading')} ${p}%`)) : s.lines.length ? parsePaymentScreenshot(s.lines.map((text) => ({ text }))) : null;
         let amount = res?.amountPaise ?? null;
         if (amount === null && s.file?.type.startsWith('image/')) amount = (await readReceipt(s.file)).amountPaise;
         if (amount) { set('amount', paiseToInput(amount)); setScanNote(t('expense.scanFound', { amount: inr(amount) })); } else setScanNote(t('expense.scanNone'));
@@ -68,7 +68,7 @@ function ExpenseForm({ initial, correct, reviewReason, scan, shared }: { initial
     proofs.add(file);
     setScanNote(t('expense.scanReading'));
     try {
-      const res = await readReceipt(file);
+      const res = await readReceipt(file, (p) => setScanNote(`${t('expense.scanReading')} ${p}%`));
       if (res.amountPaise) { set('amount', paiseToInput(res.amountPaise)); setScanNote(t('expense.scanFound', { amount: inr(res.amountPaise) })); }
       else setScanNote(t('expense.scanNone'));
       if (res.date && res.date <= todayIST()) set('date', res.date);

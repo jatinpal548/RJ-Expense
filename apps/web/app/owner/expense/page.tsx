@@ -57,7 +57,7 @@ function OwnerExpense() {
       if (!s) return;
       if (s.file) proofs.add(s.file);
       try {
-        if (s.file?.type.startsWith('image/')) { setShareNote(t('payment.reading')); applyOcr(await readPaymentScreenshot(s.file)); }
+        if (s.file?.type.startsWith('image/')) { setShareNote(t('payment.reading')); applyOcr(await readPaymentScreenshot(s.file, (p) => setShareNote(`${t('payment.reading')} ${p}%`))); }
         else if (s.lines.length) applyOcr(parsePaymentScreenshot(s.lines.map((text) => ({ text }))));
         setShareNote(t('payment.found'));
       } catch { setShareNote(t('payment.readFailed')); }

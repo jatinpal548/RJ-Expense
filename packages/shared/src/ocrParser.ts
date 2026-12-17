@@ -54,7 +54,7 @@ export function extractDate(text: string): BusinessDate | null {
   const t = toAsciiDigits(text).toLowerCase();
   let m = /\b(\d{4})-(\d{2})-(\d{2})\b/.exec(t);
   if (m) return mkDate(+m[1]!, +m[2]!, +m[3]!);
-  m = /\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})\b/.exec(t);
+  m = /\b(\d{1,2})[/.\-:](\d{1,2})[/.\-:](\d{2,4})\b/.exec(t);
   if (m) return mkDate(+m[3]!, +m[2]!, +m[1]!); // Indian D/M/Y
   m = /\b(\d{1,2})(?:st|nd|rd|th)?\s+([a-zऀ-ॿ]+)[,\s]+(\d{4})\b/.exec(t);
   if (m && MONTHS[m[2]!] !== undefined) return mkDate(+m[3]!, MONTHS[m[2]!]!, +m[1]!);
@@ -67,17 +67,16 @@ const FAILED = /\b(failed|failure|declined|unsuccessful|rejected|reversed|cancel
 const PENDING = /\b(pending|processing|in progress|awaiting|under process|initiated)\b|लंबित|प्रक्रिया/i;
 const SUCCESS = /\b(successful|success|paid|completed|sent|debited|money sent|payment done|transferred)\b|सफल|भुगतान हो गया|भेजे गए/i;
 
+/**
+ * Failure and pending words always win: a screenshot is never treated as successful if it mentions either.
+ * Labels such as "Paid to", "Debited from" or "will be refunded if debited" are not success signals.
+ */
 export function extractStatus(lines: string[]): PaymentStatus {
   const text = lines.join('\n');
-  const failed = FAILED.test(text);
-  const pending = PENDING.test(text);
-  // "unsuccessful" contains "successful"; remove failure words before testing success
-  const success = SUCCESS.test(text.replace(FAILED, ' '));
-  const hits = [failed, pending, success].filter(Boolean).length;
-  if (hits !== 1) return 'unclear';
-  if (failed) return 'failed';
-  if (pending) return 'pending';
-  return 'success';
+  if (FAILED.test(text)) return 'failed';
+  if (PENDING.test(text)) return 'pending';
+  const cleaned = text.replace(/\b(paid to|sent to|debited from|if debited|will be debited|to be debited)\b/gi, ' ');
+  return SUCCESS.test(cleaned) ? 'success' : 'unclear';
 }
 
 const REF_LABEL = /(utr|upi\s*(?:transaction\s*)?(?:id|ref(?:erence)?)|transaction\s*(?:id|no|number)|txn\s*(?:id|no)|ref(?:erence)?\s*(?:no|number|id)?|rrn)\s*[:.#-]?\s*([a-z0-9]{8,30})/i;
@@ -124,7 +123,8 @@ export function extractMethod(lines: string[]): PaymentMethod | null {
   return null;
 }
 
-const AMOUNT_RE = /(?:₹|rs\.?|inr)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)|([0-9]{1,3}(?:,[0-9]{2,3})+(?:\.[0-9]{1,2})?)|\b([0-9]+\.[0-9]{2})\b/gi;
+// "₹" is often OCR'd as %, F, z or =; treat those glued to a number like a currency sign
+const AMOUNT_RE = /(?:₹|rs\.?|inr|(?<![a-z0-9])[%Fz=](?=\d))\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)|([0-9]{1,3}(?:,[0-9]{2,3})+(?:\.[0-9]{1,2})?)|\b([0-9]+\.[0-9]{2})\b/gi;
 
 function labelFor(line: string): AmountCandidate['label'] {
   const l = line.toLowerCase();
@@ -142,6 +142,13 @@ export function extractAmounts(lines: OcrLine[]): AmountCandidate[] {
     const text = toAsciiDigits(ln.text);
     // skip lines that are obviously identifiers / phone numbers / times
     if (/(utr|ref|transaction id|txn|a\/c|account|mobile|phone|\+91)/i.test(text)) return;
+    // a bare number alone on the largest-text line is the headline amount whose "₹" the OCR dropped
+    const bare = /^\s*([0-9]{1,3}(?:,[0-9]{2,3})*|[0-9]{1,7})(?:\.[0-9]{1,2})?\s*$/.exec(text);
+    if (bare && ln.height && ln.height >= maxH * 0.8) {
+      const paise = parseRupeesToPaise(text.trim().replace(/,/g, ''));
+      if (paise) out.push({ paise, line: ln.text.slice(0, 80), score: 2 + (ln.height / maxH) * 4, label: 'unknown' });
+      return;
+    }
     let m: RegExpExecArray | null;
     AMOUNT_RE.lastIndex = 0;
     while ((m = AMOUNT_RE.exec(text))) {

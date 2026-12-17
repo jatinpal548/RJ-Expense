@@ -10,7 +10,8 @@
     "start": "next start -p 3000",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "ocr:eval": "tsx scripts/ocr-eval.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
@@ -23,7 +24,8 @@
     "eslint": "^10.17.0",
     "eslint-config-next": "^16.5.2",
     "tailwindcss": "^4.3.3",
-    "typescript": "~5.9.3"
+    "typescript": "~5.9.3",
+    "pngjs": "^7.0.0"
   },
   "dependencies": {
     "next": "16.5.2",

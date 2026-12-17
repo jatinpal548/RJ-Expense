@@ -52,6 +52,7 @@ function PaymentForm() {
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [dupMsg, setDupMsg] = useState<string | null>(null);
+  const [progress, setProgress] = useState(0);
   const proofs = useProofs();
   const galleryRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
@@ -74,7 +75,8 @@ function PaymentForm() {
   const onScreenshot = async (file: File) => {
     proofs.add(file);
     setMode('reading');
-    try { applyOcr(await readPaymentScreenshot(file)); } catch { setOcrNote('payment.readFailed'); }
+    setProgress(0);
+    try { applyOcr(await readPaymentScreenshot(file, setProgress)); } catch { setOcrNote('payment.readFailed'); }
     setMode('form');
   };
   // shared from Android's share sheet: attach the original as proof and pre-fill from OCR / shared text
@@ -144,7 +146,7 @@ function PaymentForm() {
       </>
     );
   }
-  if (mode === 'reading') return <><TopBar title={t('payment.title')} /><Spinner label={t('payment.reading')} /></>;
+  if (mode === 'reading') return <><TopBar title={t('payment.title')} /><Spinner label={`${t('payment.reading')} ${progress}%`} /></>;
 
   const statusTone = ocr?.status === 'success' ? 'success' : ocr?.status === 'failed' ? 'danger' : 'warning';
   return (

@@ -1,0 +1,65 @@
+{
+ "gpay_light.png": {
+  "amount": 250000,
+  "status": "success",
+  "ref": "634512987654",
+  "date": "2026-12-16"
+ },
+ "phonepe_dark.png": {
+  "amount": 125050,
+  "status": "success",
+  "ref": "412345678901",
+  "date": "2026-12-17"
+ },
+ "paytm_balance.png": {
+  "amount": 84000,
+  "status": "success",
+  "ref": "634599112233",
+  "date": "2026-12-14"
+ },
+ "bhim_failed.png": {
+  "amount": 60000,
+  "status": "failed",
+  "ref": "523411112222",
+  "date": "2026-12-15"
+ },
+ "pending.png": {
+  "amount": 300000,
+  "status": "pending",
+  "ref": "998877665544",
+  "date": "2026-12-12"
+ },
+ "bank_imps.png": {
+  "amount": 1500000,
+  "status": "success",
+  "ref": "634512340011",
+  "date": "2026-12-10"
+ },
+ "hotel_bill.png": {
+  "amount": 340000,
+  "date": "2026-12-13",
+  "receipt": true
+ },
+ "food_lowres.png": {
+  "amount": 44000,
+  "date": "2026-12-11",
+  "receipt": true
+ },
+ "hindi_invoice.png": {
+  "amount": 335000,
+  "date": "2026-12-09",
+  "receipt": true,
+  "hindi": true
+ },
+ "gpay_rotated90.png": {
+  "amount": 250000,
+  "status": "success",
+  "ref": "634512987654",
+  "date": "2026-12-16"
+ },
+ "hotel_skewed.png": {
+  "amount": 340000,
+  "date": "2026-12-13",
+  "receipt": true
+ }
+}

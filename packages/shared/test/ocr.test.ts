@@ -45,3 +45,15 @@ describe('payment screenshot OCR parsing (synthetic samples)', () => {
     expect(r.date).toBe('2026-12-15');
   });
 });
+
+describe('status priority and OCR noise', () => {
+  it('failed outranks "if debited" and "paid to"', () => {
+    expect(parsePaymentScreenshot(L('Payment Failed', '₹600', 'Money will be refunded if debited')).status).toBe('failed');
+    expect(parsePaymentScreenshot(L('Payment Pending', '₹3,000', 'Paid to Verma')).status).toBe('pending');
+    expect(parsePaymentScreenshot(L('Paid to Ravi', '₹100')).status).toBe('unclear');
+  });
+  it('reads ₹ misread as % or F and noisy date separators', () => {
+    expect(parsePaymentScreenshot(L(['%600', 80], 'Completed')).amountPaise).toBe(60000);
+    expect(parseReceipt(L('Total Rs. 440', 'Date 11-12:2026')).date).toBe('2026-12-11');
+  });
+});
