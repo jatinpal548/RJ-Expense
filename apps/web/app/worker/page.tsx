@@ -9,6 +9,7 @@ import { useAssignments, useRecordsPage, useSites, useWallets } from '@/lib/hook
 import { inr } from '@/lib/format';
 import { speak, stopSpeaking } from '@/lib/tts';
 import { OfflineBanner } from '@/components/shell';
+import { devanagari, rich, roman } from '@/lib/rich';
 import { RecordListItem } from '@/components/records';
 import { Button, IconButton, Notice, SectionTitle } from '@/components/ui';
 
@@ -58,12 +59,12 @@ export default function WorkerHome() {
         ) : null}
 
         <section aria-label={t('worker.remaining')} className="rounded-2xl bg-hero p-5 text-hero-ink">
-          <p className="text-sm text-hero-muted">{t('worker.remaining')}</p>
+          <p className="text-sm text-hero-muted">{rich(t('worker.remaining'))}</p>
           <p className="num text-[40px] leading-tight font-bold">{inr(totals.held)}</p>
           {totals.pendingAdv ? <p className="text-xs text-hero-muted">{t('worker.estimatedAfterPending', { amount: inr(totals.held - totals.pendingAdv) })}</p> : null}
           <div className="mt-3 grid grid-cols-3 gap-3 border-t border-hero-line pt-3">
             {([[t('worker.received'), totals.received], [t('worker.spent'), totals.spent], [t('worker.pending'), totals.pending]] as const).map(([label, v]) => (
-              <div key={label}><p className="text-xs leading-tight text-hero-muted">{label}</p><p className="num font-semibold">{inr(v)}</p></div>
+              <div key={label}><p className="text-xs leading-tight text-hero-muted">{roman(label)}</p><p className="num font-semibold">{inr(v)}</p></div>
             ))}
           </div>
           {totals.owed > 0 ? <p className="mt-2 text-sm font-medium text-[#7fd8a4]">{t('worker.owedToYou')}: {inr(totals.owed)}</p> : null}
@@ -72,11 +73,12 @@ export default function WorkerHome() {
         <div className="flex flex-col gap-3 pt-4">
           <Link href="/worker/voice" className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-2xl bg-accent p-5 text-white transition-[transform,background-color] hover:bg-accent-hover active:scale-[0.98]">
             <span className="flex size-16 items-center justify-center rounded-full bg-white/15"><Mic className="size-9" aria-hidden /></span>
-            <span className="text-xl font-semibold">{t('worker.speakCta')}</span>
+            <span className="text-center text-xl leading-tight font-semibold">{roman(t('worker.speakCta'))}</span>
+            {devanagari(t('worker.speakCta')) ? <span className="text-base opacity-85">{devanagari(t('worker.speakCta'))}</span> : null}
           </Link>
           <div className="grid grid-cols-2 gap-3">
-            <Link href="/worker/expense" className="flex min-h-16 items-center justify-center gap-2 rounded-xl border border-line-strong bg-surface px-3 font-semibold active:scale-[0.98]"><PencilLine className="size-6" aria-hidden />{t('worker.addCta')}</Link>
-            <Link href="/worker/expense?mode=scan" className="flex min-h-16 items-center justify-center gap-2 rounded-xl border border-line-strong bg-surface px-3 font-semibold active:scale-[0.98]"><Camera className="size-6" aria-hidden />{t('worker.scanCta')}</Link>
+            <Link href="/worker/expense" className="flex min-h-16 items-center justify-center gap-2 rounded-xl border border-line-strong bg-surface px-3 font-semibold active:scale-[0.98]"><PencilLine className="size-6 shrink-0" aria-hidden /><span className="flex flex-col leading-tight"><span>{roman(t('worker.addCta'))}</span>{devanagari(t('worker.addCta')) ? <span className="hi-sub">{devanagari(t('worker.addCta'))}</span> : null}</span></Link>
+            <Link href="/worker/expense?mode=scan" className="flex min-h-16 items-center justify-center gap-2 rounded-xl border border-line-strong bg-surface px-3 font-semibold active:scale-[0.98]"><Camera className="size-6 shrink-0" aria-hidden /><span className="flex flex-col leading-tight"><span>{roman(t('worker.scanCta'))}</span>{devanagari(t('worker.scanCta')) ? <span className="hi-sub">{devanagari(t('worker.scanCta'))}</span> : null}</span></Link>
           </div>
         </div>
 

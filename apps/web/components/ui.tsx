@@ -1,6 +1,7 @@
 'use client';
 import { clsx } from 'clsx';
 import { forwardRef, useId } from 'react';
+import { rich, roman } from '@/lib/rich';
 import { Check, AlertTriangle, CircleCheck, OctagonAlert, Info, Loader2, type LucideIcon } from 'lucide-react';
 
 /* ------------------------------------------------------------------ Button */
@@ -38,7 +39,7 @@ export function Button({ variant = 'primary', icon: Icon, large, loading, full, 
       {...rest}
     >
       {loading ? <Loader2 className="size-5 animate-spin" aria-hidden /> : Icon ? <Icon className={large ? 'size-6' : 'size-5'} aria-hidden /> : null}
-      <span className="leading-tight">{children}</span>
+      <span className="leading-tight">{rich(children)}</span>
     </button>
   );
 }
@@ -55,7 +56,7 @@ export function IconButton({ icon: Icon, label, onClick, className, disabled }: 
 /* ------------------------------------------------------------------ Fields */
 export const Label = ({ children, hint, htmlFor }: { children: React.ReactNode; hint?: string; htmlFor?: string }) => (
   <div className="flex items-baseline justify-between gap-2">
-    <label htmlFor={htmlFor} className="text-sm font-medium text-ink-2">{children}</label>
+    <label htmlFor={htmlFor} className="text-sm font-medium text-ink-2">{rich(children)}</label>
     {hint ? <span className="text-xs text-faint">{hint}</span> : null}
   </div>
 );
@@ -116,7 +117,7 @@ export function Segmented<V extends string>({ options, value, onChange, large, l
             className={clsx('flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-1.5 text-center text-sm font-medium transition-colors', large ? 'min-h-14' : 'min-h-11',
               on ? 'bg-surface text-ink shadow-[0_0_0_1px_var(--line-strong)]' : 'text-muted hover:text-ink')}>
             {Icon ? <Icon className={clsx('size-[18px]', on ? 'text-accent' : '')} aria-hidden /> : null}
-            <span className="leading-tight">{o.label}</span>
+            <span className="leading-tight">{rich(o.label)}</span>
           </button>
         );
       })}
@@ -130,7 +131,7 @@ export function Chip({ label, selected, onClick, icon: Icon, dark }: { label: st
       className={clsx('inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition-colors',
         selected ? (dark ? 'border-accent bg-accent text-white' : 'border-ink bg-ink text-hero-ink') : dark ? 'border-hero-line text-hero-ink' : 'border-line-strong bg-surface text-ink-2 hover:bg-sunken')}>
       {Icon ? <Icon className="size-4" aria-hidden /> : null}
-      {label}
+      {roman(label)}
     </button>
   );
 }
@@ -141,7 +142,7 @@ export function Checkbox({ label, checked, onChange }: { label: string; checked:
       <span className={clsx('flex size-6 shrink-0 items-center justify-center rounded-md border-2', checked ? 'border-accent bg-accent' : 'border-line-strong bg-surface')}>
         {checked ? <Check className="size-4 text-white" aria-hidden /> : null}
       </span>
-      <span className="text-[15px]">{label}</span>
+      <span className="text-[15px]">{rich(label)}</span>
     </button>
   );
 }
@@ -154,7 +155,7 @@ const TONE: Record<Tone, string> = {
 
 export const Badge = ({ label, tone = 'neutral', icon: Icon }: { label: string; tone?: Tone; icon?: LucideIcon }) => (
   <span className={clsx('inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold', TONE[tone])}>
-    {Icon ? <Icon className="size-3.5" aria-hidden /> : null}{label}
+    {Icon ? <Icon className="size-3.5" aria-hidden /> : null}{roman(label)}
   </span>
 );
 
@@ -163,7 +164,7 @@ export function Notice({ tone = 'warning', text, action, icon }: { tone?: Tone; 
   return (
     <div role={tone === 'danger' ? 'alert' : 'status'} className={clsx('flex flex-wrap items-center gap-2 rounded-xl px-3.5 py-3 text-sm font-medium', TONE[tone])}>
       <Icon className="size-5 shrink-0" aria-hidden />
-      <span className="min-w-0 flex-1">{text}</span>
+      <span className="min-w-0 flex-1">{rich(text)}</span>
       {action}
     </div>
   );
@@ -171,7 +172,7 @@ export function Notice({ tone = 'warning', text, action, icon }: { tone?: Tone; 
 
 export const SectionTitle = ({ title, action }: { title: string; action?: React.ReactNode }) => (
   <div className="flex min-h-10 items-center justify-between pt-6 pb-2">
-    <h2 className="text-xs font-semibold tracking-[0.08em] text-muted uppercase">{title}</h2>
+    <h2 className="text-xs font-semibold tracking-[0.08em] text-muted">{rich(title)}</h2>
     {action}
   </div>
 );
@@ -181,7 +182,7 @@ export function ListRow({ title, subtitle, left, right, onClick, href }: { title
     <>
       {left}
       <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold">{title}</p>
+        <p className="truncate font-semibold">{rich(title)}</p>
         {subtitle ? <p className="truncate text-sm text-muted">{subtitle}</p> : null}
       </div>
       {right}
@@ -204,7 +205,7 @@ export function Empty({ icon: Icon, title, action }: { icon: LucideIcon; title: 
   return (
     <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">
       <span className="flex size-16 items-center justify-center rounded-full bg-sunken"><Icon className="size-7 text-muted" aria-hidden /></span>
-      <p className="max-w-xs text-muted">{title}</p>
+      <p className="max-w-xs text-muted">{rich(title)}</p>
       {action}
     </div>
   );

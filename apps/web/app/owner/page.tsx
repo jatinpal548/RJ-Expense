@@ -11,6 +11,8 @@ import { Breakdown, Figure, RangeChips, rangeOf } from '@/components/finance';
 import { RecordListItem } from '@/components/records';
 import { ActionSheet, PickerSheet } from '@/components/sheet';
 import { OfflineBanner } from '@/components/shell';
+import { BrandMark } from '@/components/brand';
+import { rich } from '@/lib/rich';
 import { categoryIconFor } from '@/components/icons';
 import { Button, Notice, Panel, SectionTitle, Spinner } from '@/components/ui';
 
@@ -33,10 +35,11 @@ export default function OwnerHome() {
       <OfflineBanner />
       <section className="bg-hero px-4 pt-[max(env(safe-area-inset-top),12px)] pb-6 text-hero-ink">
         <div className="mx-auto flex max-w-2xl flex-col gap-4">
-          <div className="flex items-center pt-2">
-            <div className="flex-1">
+          <div className="flex items-center gap-3 pt-2">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-white"><BrandMark size={38} className="h-auto" /></span>
+            <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold tracking-[0.1em] text-hero-muted uppercase">RJ Power Solutions</p>
-              <h1 className="text-2xl font-semibold">{t('owner.greeting')}</h1>
+              <h1 className="text-2xl font-semibold">{rich(t('owner.greeting'))}</h1>
             </div>
             <Link href="/owner/profile" aria-label={t('profile.title')} className="flex size-12 items-center justify-center rounded-full hover:bg-hero-line"><UserRound className="size-6" aria-hidden /></Link>
           </div>
@@ -46,7 +49,7 @@ export default function OwnerHome() {
           </button>
           {summary.isLoading ? <Spinner /> : s ? (
             <div className="flex flex-col gap-5">
-              <p className="text-xs text-hero-muted">{t('owner.flowsNote')}</p>
+              <p className="text-xs text-hero-muted">{rich(t('owner.flowsNote'))}</p>
               <Figure hero big label={t('owner.companyExpense')} amount={s.period.company_expense} />
               <div className="flex flex-wrap gap-5">
                 <Figure hero label={t('owner.moneyGiven')} amount={s.period.advances} />

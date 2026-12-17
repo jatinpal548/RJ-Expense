@@ -1,5 +1,6 @@
 'use client';
 import type { Lang } from '@rjps/translations';
+import { speakable } from './rich';
 
 /** Browser speech synthesis. Uses an installed Hindi voice when available (Android: Google TTS). */
 function voices(): Promise<SpeechSynthesisVoice[]> {
@@ -22,7 +23,8 @@ export async function hindiVoiceAvailable(): Promise<boolean> {
 export async function speak(text: string, lang: Lang, onDone?: () => void) {
   if (!ttsSupported()) { onDone?.(); return; }
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
+  // Hinglish labels carry a Devanagari transliteration: speak that part only, once
+  const u = new SpeechSynthesisUtterance(lang === 'hi' ? speakable(text) : text);
   const want = lang === 'hi' ? 'hi' : 'en';
   const all = await voices();
   u.voice = all.find((v) => v.lang.toLowerCase() === (want === 'hi' ? 'hi-in' : 'en-in')) ?? all.find((v) => v.lang.toLowerCase().startsWith(want)) ?? null;

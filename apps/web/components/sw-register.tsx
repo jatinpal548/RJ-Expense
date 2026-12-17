@@ -23,9 +23,9 @@ export function SwRegister() {
   if (!waiting) return null;
   return (
     <div role="status" className="fixed inset-x-3 bottom-24 z-50 mx-auto flex max-w-md items-center gap-3 rounded-xl bg-ink px-4 py-3 text-sm text-hero-ink shadow-pop">
-      <span className="flex-1">{lang === 'hi' ? 'ऐप का नया वर्ज़न तैयार है।' : 'A new version is ready.'}</span>
+      <span className="flex-1">{lang === 'hi' ? 'App ka naya version ready hai' : 'A new version is ready.'}</span>
       <button type="button" className="min-h-10 rounded-lg bg-accent px-3 font-semibold text-white" onClick={() => waiting.postMessage({ type: 'SKIP_WAITING' })}>
-        {lang === 'hi' ? 'खोलें' : 'Reload'}
+        {lang === 'hi' ? 'Reload' : 'Reload'}
       </button>
     </div>
   );

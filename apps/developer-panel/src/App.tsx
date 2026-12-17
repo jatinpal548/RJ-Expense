@@ -55,7 +55,7 @@ function Shell({ children, onSignOut, email }: { children: React.ReactNode; onSi
   return (
     <div className="shell">
       <header className="top">
-        <div className="brand"><span className="mark">RJ</span><div><strong>Developer console</strong><small>Technical maintenance only · no business operations</small></div></div>
+        <div className="brand"><img src="/mark.png" alt="RJ Power Solutions" width={44} height={37} /><div><strong>Developer console</strong><small>Technical maintenance only · no business operations</small></div></div>
         {onSignOut ? <div className="who">{email ? <span className="muted">{email}</span> : null}<button className="ghost" onClick={() => supabase.auth.signOut()}>Sign out</button></div> : null}
       </header>
       <main>{children}</main>

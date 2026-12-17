@@ -7,6 +7,7 @@ import { useI18n } from '@/lib/i18n';
 import { dateLabel } from '@/lib/format';
 import { prepareProof, ProofError, type LocalProof } from '@/lib/files';
 import { Chip, Label } from './ui';
+import { devanagari, rich, roman } from '@/lib/rich';
 import { PickerSheet, type PickOption } from './sheet';
 import { categoryIconFor } from './icons';
 
@@ -41,7 +42,7 @@ export function SelectField({ label, value, options, onChange, placeholder, erro
       <button type="button" aria-haspopup="listbox" aria-label={`${label}: ${cur?.label ?? placeholder}`} onClick={() => setOpen(true)}
         className={clsx('flex min-h-12 items-center gap-2 rounded-xl border bg-surface px-3.5 text-left hover:bg-sunken', error ? 'border-danger' : 'border-line-strong')}>
         {Icon ? <Icon className="size-5 text-ink-2" aria-hidden /> : null}
-        <span className={clsx('min-w-0 flex-1 truncate', !cur && 'text-faint')}>{cur?.label ?? placeholder}</span>
+        <span className={clsx('min-w-0 flex-1 truncate', !cur && 'text-faint')}>{rich(cur?.label ?? placeholder)}</span>
         <ChevronDown className="size-5 text-muted" aria-hidden />
       </button>
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
@@ -62,7 +63,8 @@ export function CategoryGrid({ options, value, onChange, large }: { options: { i
             className={clsx('flex flex-col items-center justify-center gap-1.5 rounded-xl border p-2 text-center transition-[transform,background-color] active:scale-[0.97]',
               large ? 'min-h-24' : 'min-h-20', on ? 'border-2 border-accent bg-accent-soft' : 'border-line bg-surface hover:bg-sunken')}>
             <Icon className={clsx(large ? 'size-7' : 'size-6', on ? 'text-accent' : 'text-ink-2')} aria-hidden />
-            <span className="text-sm leading-tight font-medium">{c.label}</span>
+            <span className="text-sm leading-tight font-medium">{roman(c.label)}</span>
+            {devanagari(c.label) ? <span className="hi-sub -mt-1 text-xs leading-tight">{devanagari(c.label)}</span> : null}
           </button>
         );
       })}

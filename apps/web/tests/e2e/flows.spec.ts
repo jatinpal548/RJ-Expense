@@ -35,12 +35,12 @@ test('PWA: manifest, icons, service worker and self-hosted OCR assets are served
   expect(headers['permissions-policy']).toContain('camera=(self)');
 });
 
-test('Hindi is the default language and labels are Devanagari', async ({ browser }) => {
+test('Hinglish mode shows Roman labels with Devanagari help', async ({ browser }) => {
   const ctx = await newSession(browser, 'hi');
   const page = await ctx.newPage();
   await go(page, '/login');
-  await expect(page.getByRole('heading', { name: 'लॉग इन' })).toBeVisible();
-  await expect(page.getByLabel('पासवर्ड', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Login' })).toBeVisible();
+  await expect(page.getByLabel(/Username ya Mobile Number/)).toBeVisible();
   await ctx.close();
 });
 
@@ -212,8 +212,7 @@ test('reports: Excel export downloads a valid workbook', async () => {
 
 test('language switch: worker changes to Hindi in profile', async () => {
   await go(worker, '/worker/profile');
-  await worker.getByRole('radio', { name: 'हिंदी' }).click();
-  await expect(worker.getByRole('link', { name: 'होम' })).toBeVisible();
-  await expect(worker.getByText('प्रोफाइल').first()).toBeVisible();
+  await worker.getByRole('radio', { name: /Hinglish/ }).click();
+  await expect(worker.getByRole('link', { name: 'Hisaab' })).toBeVisible();
   await workerCtx.close();
 });

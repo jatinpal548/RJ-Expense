@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
+import { BrandLogo } from '@/components/brand';
 
 /** Entry gate: language → login → role home. Never waits more than the session guard (≤4 s). */
 export default function Home() {
@@ -16,9 +17,8 @@ export default function Home() {
     else router.replace(profile.role === 'owner' ? '/owner' : '/worker');
   }, [chosen, ready, session, profile, router]);
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-hero text-hero-ink">
-      <span className="flex size-16 items-center justify-center rounded-2xl border-b-4 border-accent bg-bg text-2xl font-extrabold text-ink">RJ</span>
-      <span className="text-sm text-hero-muted">RJ Power Solutions</span>
+    <div className="flex min-h-dvh items-center justify-center bg-white">
+      <BrandLogo width={180} className="fade-in h-auto" />
     </div>
   );
 }

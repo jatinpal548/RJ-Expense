@@ -7,6 +7,7 @@ import { useI18n } from '@/lib/i18n';
 import { dateLabel, inr, kindLabel, recordCategory } from '@/lib/format';
 import { Badge } from './ui';
 import { GlyphIcon } from './icons';
+import { rich } from '@/lib/rich';
 
 export function StatusBadge({ r }: { r: Pick<RecordRow, 'status' | 'is_reversed'> }) {
   const { t } = useI18n();
@@ -29,7 +30,7 @@ export function RecordListItem({ r, href, showWorker = true }: { r: RecordRow; h
         <GlyphIcon className="size-5" category={isExpense ? r.category_id : undefined} kind={isExpense ? undefined : r.kind} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="truncate font-semibold">{title}</span>
+        <span className="truncate font-semibold">{rich(title)}</span>
         <span className="truncate text-sm text-muted">{meta}</span>
         {r.status !== 'posted' || r.is_reversed ? <StatusBadge r={r} /> : isExpense ? null : <span className="text-xs text-faint">{kindLabel(r.kind)}</span>}
       </span>

@@ -23,8 +23,8 @@ export async function login(page: Page, username: string, password: string) {
   const user = page.getByLabel(/Username|यूज़रनेम/);
   // retry until React has hydrated the prerendered form (a fill before hydration is discarded)
   await expect(async () => { await user.fill(username); await expect(user).toHaveValue(username, { timeout: 500 }); }).toPass({ timeout: 20_000 });
-  await page.getByLabel(/^Password$|^पासवर्ड$/).fill(password);
-  await page.getByRole('button', { name: /^Sign in$|^लॉग इन करें$/ }).click();
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: /^Sign in$|^Login Karein/ }).click();
   await page.waitForURL(/\/(owner|worker)$/);
 }
 

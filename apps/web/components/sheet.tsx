@@ -4,6 +4,7 @@ import { clsx } from 'clsx';
 import { Check, type LucideIcon } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import { Button, inputCls } from './ui';
+import { rich } from '@/lib/rich';
 
 /** Bottom sheet built on <dialog>: focus trap, Esc/back to close, backdrop tap to close. */
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
@@ -20,7 +21,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
       {open ? (
         <div className="sheet-in flex max-h-[88dvh] flex-col pb-[max(env(safe-area-inset-bottom),12px)]">
           <div className="mx-auto mt-2 mb-3 h-1 w-10 rounded-full bg-line-strong md:hidden" aria-hidden />
-          <h2 className="px-5 pb-2 text-lg font-semibold">{title}</h2>
+          <h2 className="px-5 pb-2 text-lg font-semibold">{rich(title)}</h2>
           <div className="min-h-0 overflow-y-auto">{children}</div>
         </div>
       ) : null}
@@ -47,7 +48,7 @@ export function PickerSheet({ open, title, options, value, onPick, onClose }: { 
               <button type="button" role="option" aria-selected={on} onClick={() => { onPick(o.value); close(); }}
                 className="flex min-h-14 w-full items-center gap-3 border-b border-line px-5 py-2 text-left hover:bg-sunken">
                 {Icon ? <Icon className="size-5 text-ink-2" aria-hidden /> : null}
-                <span className="min-w-0 flex-1"><span className="block font-semibold">{o.label}</span>{o.sub ? <span className="block text-sm text-muted">{o.sub}</span> : null}</span>
+                <span className="min-w-0 flex-1"><span className="block font-semibold">{rich(o.label)}</span>{o.sub ? <span className="block text-sm text-muted">{o.sub}</span> : null}</span>
                 {on ? <Check className="size-5 text-accent" aria-hidden /> : null}
               </button>
             </li>
@@ -87,7 +88,7 @@ export function ActionSheet({ open, title, actions, onClose }: { open: boolean; 
     <Sheet open={open} onClose={onClose} title={title}>
       {actions.map((a) => (
         <button key={a.label} type="button" onClick={() => { onClose(); a.onClick(); }} className="flex min-h-14 w-full items-center gap-3 border-b border-line px-5 text-left font-semibold hover:bg-sunken">
-          <a.icon className="size-5 text-ink-2" aria-hidden />{a.label}
+          <a.icon className="size-5 text-ink-2" aria-hidden /><span>{rich(a.label)}</span>
         </button>
       ))}
     </Sheet>

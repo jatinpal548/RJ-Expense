@@ -4,14 +4,27 @@
     {
       "name": "web",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "-w", "apps/web"],
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "-w",
+        "apps/web",
+        "--",
+        "-H",
+        "0.0.0.0"
+      ],
       "port": 3000,
       "url": "http://localhost:3000"
     },
     {
       "name": "developer-panel",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "-w", "apps/developer-panel"],
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "-w",
+        "apps/developer-panel"
+      ],
       "port": 5173,
       "url": "http://127.0.0.1:5173"
     }

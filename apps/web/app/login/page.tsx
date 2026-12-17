@@ -6,6 +6,7 @@ import { Eye, EyeOff, Languages } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { Button, Field, Notice } from '@/components/ui';
+import { BrandMark } from '@/components/brand';
 
 export default function LoginPage() {
   const { t, lang } = useI18n();
@@ -29,13 +30,13 @@ export default function LoginPage() {
   return (
     <main className="page-in mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pt-[max(env(safe-area-inset-top),24px)] pb-10">
       <div className="flex items-center gap-3 py-6">
-        <span className="flex size-12 items-center justify-center rounded-xl border-b-[3px] border-accent bg-ink text-lg font-extrabold text-hero-ink">RJ</span>
+        <BrandMark size={52} className="h-auto" />
         <div className="flex-1">
           <p className="text-lg font-semibold">{t('app.name')}</p>
           <p className="text-muted">{t('app.product')}</p>
         </div>
         <Link href="/language" className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line-strong px-3 text-sm font-medium">
-          <Languages className="size-4" aria-hidden />{lang === 'hi' ? 'हिंदी' : 'English'}
+          <Languages className="size-4" aria-hidden />{lang === 'hi' ? 'Hinglish' : 'English'}
         </Link>
       </div>
       <form onSubmit={submit} className="flex flex-col gap-4 pt-8">

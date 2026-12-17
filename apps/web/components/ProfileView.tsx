@@ -64,7 +64,7 @@ export function ProfileView({ tab }: { tab: boolean }) {
           <p className="text-muted">@{profile?.username} · {profile ? t(`profile.role_${profile.role}`) : ''}</p>
         </div>
         <SectionTitle title={t('language.change')} />
-        <Segmented large label={t('language.change')} value={lang} onChange={changeLang} options={[{ value: 'hi', label: 'हिंदी' }, { value: 'en', label: 'English' }]} />
+        <Segmented large label={t('language.change')} value={lang} onChange={changeLang} options={[{ value: 'hi', label: 'Hinglish (हिंग्लिश)' }, { value: 'en', label: 'English' }]} />
 
         <SectionTitle title={t('profile.sync')} action={unsynced ? <Button variant="ghost" icon={CloudUpload} loading={syncing} disabled={!online} onClick={async () => { const n = await syncNow(); if (n) toast(t('sync.sentCount', { count: n })); }}>{t('sync.retry')}</Button> : undefined} />
         {!items.length ? <Notice tone="success" text={t('profile.allSynced')} /> : (
@@ -92,7 +92,7 @@ export function ProfileView({ tab }: { tab: boolean }) {
           {hiVoice === false ? <Notice text={t('profile.ttsMissing')} /> : null}
           {stt === false ? <Notice icon={Mic} text={t('voice.unavailable')} /> : null}
           <Button variant="secondary" icon={Volume2} onClick={() => speak(t('profile.instructions'), lang)}>{t('profile.readAloudAll')}</Button>
-          {install ? <Button variant="secondary" icon={Download} onClick={async () => { await install.prompt(); setInstall(null); }}>{lang === 'hi' ? 'फ़ोन पर ऐप इंस्टॉल करें' : 'Install app on this phone'}</Button> : null}
+          {install ? <Button variant="secondary" icon={Download} onClick={async () => { await install.prompt(); setInstall(null); }}>{lang === 'hi' ? 'App Install Karein (ऐप इंस्टॉल करें)' : 'Install app on this phone'}</Button> : null}
         </div>
 
         <SectionTitle title={t('auth.changePassword')} />

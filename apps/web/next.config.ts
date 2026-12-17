@@ -33,6 +33,8 @@ const csp = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // dev only: lets a phone on the same Wi-Fi load the dev server (comma-separated hosts, e.g. 192.168.0.2)
+  allowedDevOrigins: (process.env.DEV_LAN_HOSTS ?? '').split(',').filter(Boolean),
   transpilePackages: ['@rjps/shared', '@rjps/translations'],
   turbopack: {
     root: '../..',

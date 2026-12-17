@@ -3,8 +3,8 @@
  * worker expense entry works offline. Never caches cross-origin traffic (Supabase API, auth, storage):
  * financial data always comes from the server, and offline entries live in IndexedDB until sent.
  */
-const VERSION = 'rjps-v1';
-const SHELL = ['/', '/login', '/language', '/worker', '/worker/expense', '/worker/voice', '/worker/records', '/owner', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png'];
+const VERSION = 'rjps-v2';
+const SHELL = ['/', '/login', '/language', '/worker', '/worker/expense', '/worker/voice', '/worker/records', '/owner', '/manifest.webmanifest', '/brand/logo.png', '/brand/mark.png', '/icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(VERSION).then((c) => Promise.all(SHELL.map((u) => c.add(u).catch(() => {})))));
